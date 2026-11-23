@@ -29,6 +29,7 @@ import { WarehouseEquipmentService } from '@skladburg/contracts/wms/v1/warehouse
 import { WarehouseSensorService } from '@skladburg/contracts/wms/v1/warehouse_sensors';
 import { WarehouseStaffPresenceService } from '@skladburg/contracts/wms/v1/warehouse_staff_presence';
 import { WarehouseStaffProfileService } from '@skladburg/contracts/wms/v1/warehouse_staff_profile';
+import { WarehouseStockForecastService } from '@skladburg/contracts/wms/v1/warehouse_stock_forecast';
 import { YardQueuePolicyService } from '@skladburg/contracts/wms/v1/yard_queue_policy';
 
 export const ENGINE_SERVICES: readonly DescService[] = [
@@ -59,6 +60,7 @@ export const ENGINE_SERVICES: readonly DescService[] = [
   WarehouseSensorService,
   WarehouseStaffPresenceService,
   WarehouseStaffProfileService,
+  WarehouseStockForecastService,
   WarehouseStockService,
   WarehouseTopologyService,
   YardQueuePolicyService,

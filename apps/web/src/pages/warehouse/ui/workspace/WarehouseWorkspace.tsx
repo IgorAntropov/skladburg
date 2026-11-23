@@ -102,6 +102,7 @@ const loadWarehouseEquipment = createCachedModuleLoader(() => import('./Warehous
 const loadWarehouseRackPlacement = createCachedModuleLoader(() => import('../layout/WarehouseRackPlacement'));
 const loadWarehouseSensors = createCachedModuleLoader(() => import('./WarehouseSensors'));
 const loadWarehouseStaffPresence = createCachedModuleLoader(() => import('./WarehouseStaffPresence'));
+const loadWarehouseStockForecast = createCachedModuleLoader(() => import('./WarehouseStockForecast'));
 const loadWarehouseYardDispatch = createCachedModuleLoader(() => import('./WarehouseYardDispatch'));
 const loadWarehouseYardPolicy = createCachedModuleLoader(() => import('./WarehouseYardPolicyEditor'));
 const loadWarehouseSceneView = createCachedModuleLoader(() => import('../WarehouseWorkspaceScene'));
@@ -204,12 +205,14 @@ const WarehouseWorkspaceContent = ({
   const canViewSensors = useCan(PermissionCode.SENSOR_VIEW, { kind: 'warehouse', warehouseId: warehouse.id });
   const canViewStaff = useCan(PermissionCode.STAFF_VIEW, { kind: 'warehouse', warehouseId: warehouse.id });
   const workPanelId = useId();
+  const forecastPanelId = useId();
   const { ref: policyButtonRef, requestFocus: requestPolicyFocus } = useFocusHandoff<HTMLButtonElement>('warehouse-yard-policy');
   const [editingTaskId, setEditingTaskId] = useState<string | undefined>();
   const [isStaffOpen, setIsStaffOpen] = useState(false);
   const [isEditingLayout, setIsEditingLayout] = useState(false);
   const [isPolicyOpen, setIsPolicyOpen] = useState(false);
   const [isSceneOpen, setIsSceneOpen] = useState(false);
+  const [isForecastOpen, setIsForecastOpen] = useState(false);
   const canOpenScene = workspace.canViewTopology && workspace.topology.data != null && !isReadAccessDenied(workspace.topology.error);
   const hasEditor = editingTaskId !== undefined && workspace.receiving.data?.some(task => task.id === editingTaskId
     && task.status === ReceivingTaskStatus.IN_PROGRESS) === true;
@@ -218,6 +221,7 @@ const WarehouseWorkspaceContent = ({
   const productNames = new Map(workspace.receiving.data?.flatMap(task =>
     task.orderLines.map(({ productId, productName }) => [productId, productName] as const)));
   const tabs: TabsItemValue[] = [];
+  const canShowForecast = !isSceneOpen && (focus === undefined || focus.type === 'warehouse');
 
   const handleOpenPolicy = (): void => {
     setIsPolicyOpen(true);
@@ -226,6 +230,10 @@ const WarehouseWorkspaceContent = ({
   const handleClosePolicy = (): void => {
     setIsPolicyOpen(false);
     requestPolicyFocus();
+  };
+
+  const handleToggleForecast = (): void => {
+    setIsForecastOpen(current => !current);
   };
 
   if (isSceneOpen && !canOpenScene) {
@@ -361,15 +369,38 @@ const WarehouseWorkspaceContent = ({
     tabs.push(
       {
         content: (
-          <WarehouseQuery empty={t('warehouseWork.emptyStock')} isEmpty={isEmptyList} query={workspace.balances} t={t}>
-            {balances => (
-              <WarehousePanelSlot loader={loadWarehousePanels}>
-                {({ WarehouseStock }) => (
-                  <WarehouseStock balances={balances} cells={cells} focus={focus} productNames={productNames} t={t} />
-                )}
-              </WarehousePanelSlot>
+          <div className="flex min-w-0 flex-col gap-3">
+            {canShowForecast && (
+              <>
+                <Button
+                  aria-controls={forecastPanelId}
+                  aria-expanded={isForecastOpen}
+                  className="self-start"
+                  data-testid="warehouse-stock-forecast-toggle"
+                  onClick={handleToggleForecast}
+                  variant="secondary"
+                >
+                  {t('warehouseWork.stockForecast')}
+                </Button>
+                <div hidden={!isForecastOpen} id={forecastPanelId}>
+                  {isForecastOpen && (
+                    <WarehousePanelSlot loader={loadWarehouseStockForecast}>
+                      {({ WarehouseStockForecastPanel }) => <WarehouseStockForecastPanel t={t} warehouseId={warehouse.id} />}
+                    </WarehousePanelSlot>
+                  )}
+                </div>
+              </>
             )}
-          </WarehouseQuery>
+            <WarehouseQuery empty={t('warehouseWork.emptyStock')} isEmpty={isEmptyList} query={workspace.balances} t={t}>
+              {balances => (
+                <WarehousePanelSlot loader={loadWarehousePanels}>
+                  {({ WarehouseStock }) => (
+                    <WarehouseStock balances={balances} cells={cells} focus={focus} productNames={productNames} t={t} />
+                  )}
+                </WarehousePanelSlot>
+              )}
+            </WarehouseQuery>
+          </div>
         ),
         id: 'stock',
         label: t('warehouseWork.stock'),

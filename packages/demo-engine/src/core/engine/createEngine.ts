@@ -407,6 +407,8 @@ export const createEngineWithTasks = async (
     (await import('../modules/wms/warehouseStaffProfileService')).createWarehouseStaffProfileHandler(runtime, supportAudit));
   const warehouseStaffPresenceHandler = deferEngineHandler(async () =>
     (await import('../modules/wms/warehouseStaffPresenceService')).createWarehouseStaffPresenceHandler(runtime, supportAudit));
+  const warehouseStockForecastHandler = deferEngineHandler(async () =>
+    (await import('../modules/wms/warehouseStockForecastService')).createWarehouseStockForecastHandler(runtime, supportAudit));
   const warehouseStockHandler = deferEngineHandler(async () =>
     (await import('../modules/wms/warehouseStockService')).createWarehouseStockHandler(runtime, supportAudit));
   const warehouseLayoutSessionHandler = deferEngineHandler(async () =>
@@ -444,6 +446,10 @@ export const createEngineWithTasks = async (
 
     if (pathname.startsWith('/wms.v1.WarehouseStaffPresenceService/')) {
       return warehouseStaffPresenceHandler(request);
+    }
+
+    if (pathname.startsWith('/wms.v1.WarehouseStockForecastService/')) {
+      return warehouseStockForecastHandler(request);
     }
 
     if (pathname.startsWith('/wms.v1.WarehouseStockService/')) {
@@ -596,7 +602,14 @@ const loadDemoSeedSnapshot = async (
         wmsInboundManifests,
         wmsInboundWarehouseIds: examples?.routes.map(route => route.customer.warehouseId),
       }, morning?.createMorningYardReplayTasks ?? (runtime => [createDeferredPaymentTask(runtime)])), examples?.routes);
-    return morning?.parkMorningYardVisits(replayed) ?? replayed;
+    if (morning !== undefined) {
+      return morning.parkMorningYardVisits(replayed);
+    }
+    if (isDemoWarehouseEnabled === true) {
+      const { seedWarehouseStockForecast } = await import('../seed/seedWarehouseStockForecast');
+      return seedWarehouseStockForecast(replayed);
+    }
+    return replayed;
   }
   catch (error) {
     throw new SeedLoadError(error);

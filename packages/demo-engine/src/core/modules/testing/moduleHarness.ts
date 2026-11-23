@@ -56,6 +56,7 @@ import { WarehouseEquipmentService } from '@skladburg/contracts/wms/v1/warehouse
 import { WarehouseSensorService } from '@skladburg/contracts/wms/v1/warehouse_sensors';
 import { WarehouseStaffPresenceService } from '@skladburg/contracts/wms/v1/warehouse_staff_presence';
 import { WarehouseStaffProfileService } from '@skladburg/contracts/wms/v1/warehouse_staff_profile';
+import { WarehouseStockForecastService } from '@skladburg/contracts/wms/v1/warehouse_stock_forecast';
 import { YardQueuePolicyService } from '@skladburg/contracts/wms/v1/yard_queue_policy';
 
 import type { TestRuntimeValue } from './testRuntime';
@@ -95,6 +96,7 @@ import { createWarehouseReceivingService } from '../wms/warehouseReceivingServic
 import { createWarehouseSensorService } from '../wms/warehouseSensorService';
 import { createWarehouseStaffPresenceService } from '../wms/warehouseStaffPresenceService';
 import { createWarehouseStaffProfileService } from '../wms/warehouseStaffProfileService';
+import { createWarehouseStockForecastService } from '../wms/warehouseStockForecastService';
 import { createWarehouseStockService } from '../wms/warehouseStockService';
 import { createWarehouseTopologyService } from '../wms/warehouseTopologyService';
 import { createYardQueuePolicyService } from '../wms/yardQueuePolicyService';
@@ -201,6 +203,7 @@ export const createModuleHarness = (): ModuleHarnessValue => {
     service(WarehouseStaffPresenceService, createWarehouseStaffPresenceService(testRuntime.runtime));
     service(WarehousePickingService, createWarehousePickingService(testRuntime.runtime));
     service(WarehouseReceivingService, createWarehouseReceivingService(testRuntime.runtime));
+    service(WarehouseStockForecastService, createWarehouseStockForecastService(testRuntime.runtime));
     service(WarehouseStockService, createWarehouseStockService(testRuntime.runtime));
     service(WarehouseTopologyService, createWarehouseTopologyService(testRuntime.runtime));
     service(YardQueuePolicyService, createYardQueuePolicyService(testRuntime.runtime));

@@ -1,0 +1,60 @@
+syntax = "proto3";
+
+package wms.v1;
+
+import "buf/validate/validate.proto";
+import "catalog/v1/catalog.proto";
+import "common/v1/date.proto";
+import "common/v1/method_options.proto";
+import "google/protobuf/timestamp.proto";
+
+enum WarehouseStockForecastState {
+  WAREHOUSE_STOCK_FORECAST_STATE_UNSPECIFIED = 0;
+  WAREHOUSE_STOCK_FORECAST_STATE_READY = 1;
+  WAREHOUSE_STOCK_FORECAST_STATE_INSUFFICIENT_HISTORY = 2;
+  WAREHOUSE_STOCK_FORECAST_STATE_ZERO_CONSUMPTION = 3;
+  WAREHOUSE_STOCK_FORECAST_STATE_WMS_UNAVAILABLE = 4;
+}
+
+enum WarehouseStockForecastSource {
+  WAREHOUSE_STOCK_FORECAST_SOURCE_UNSPECIFIED = 0;
+  WAREHOUSE_STOCK_FORECAST_SOURCE_DEMO_HISTORY = 1;
+}
+
+message WarehouseStockForecast {
+  string product_id = 1;
+  string product_name = 2;
+  catalog.v1.BaseUnit base_unit = 3;
+  common.v1.CalendarDate history_from = 4;
+  common.v1.CalendarDate history_until_exclusive = 5;
+  string time_zone = 6;
+  google.protobuf.Timestamp as_of = 7;
+  uint32 observed_days = 8;
+  optional int64 consumed_quantity_base = 9;
+  optional int64 available_quantity_base = 10;
+  optional int64 daily_forecast_quantity_base = 11;
+  optional int64 coverage_days_hundredths = 12;
+  WarehouseStockForecastState state = 13;
+  WarehouseStockForecastSource source = 14;
+  optional uint32 weekday_factor_permille = 15;
+  optional uint32 season_factor_permille = 16;
+}
+
+message GetWarehouseStockForecastRequest {
+  string warehouse_id = 1 [(buf.validate.field).string.uuid = true];
+  optional string product_id = 2 [(buf.validate.field).string.uuid = true];
+}
+
+message GetWarehouseStockForecastResponse {
+  WarehouseStockForecast forecast = 1;
+}
+
+service WarehouseStockForecastService {
+  rpc GetWarehouseStockForecast(GetWarehouseStockForecastRequest) returns (GetWarehouseStockForecastResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (common.v1.access).permission = {
+      name: "inventory_view"
+      scope_field: "warehouse_id"
+    };
+  }
+}

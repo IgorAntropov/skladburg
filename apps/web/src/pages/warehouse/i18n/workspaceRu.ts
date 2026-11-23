@@ -216,6 +216,7 @@ export const catalog = {
   'warehouseWork.state.shipped': 'Отгружено',
   'warehouseWork.stay': 'Продолжить ввод',
   'warehouseWork.stock': 'Остатки',
+  'warehouseWork.stockForecast': 'Прогноз расхода',
   'warehouseWork.tabs': 'Рабочее место склада',
   'warehouseWork.take': 'Отметить отбор',
   'warehouseWork.tasks': 'Задания',

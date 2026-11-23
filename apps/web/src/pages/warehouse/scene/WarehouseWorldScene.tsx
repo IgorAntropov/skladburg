@@ -50,8 +50,8 @@ const TAP_SLOP_PX = 5;
 let WarehouseDockLane: typeof import('./WarehouseDockLane').WarehouseDockLane | undefined;
 let WarehouseRacks: typeof import('./WarehouseRacks').default | undefined;
 const WarehouseEquipmentLayer = lazy(() => import('./WarehouseEquipmentLayer'));
+const WarehouseOperationsFloor = lazy(() => import('./WarehouseOperationsFloor'));
 const WarehouseSelectedCell = lazy(() => import('./WarehouseSelectedCell'));
-const WarehouseStaffFloor = lazy(() => import('./WarehouseStaffFloor'));
 const WarehouseYardDragLayer = lazy(() => import('./WarehouseYardDragLayer'));
 const WarehouseYardLightingLayer = lazy(() => import('./WarehouseYardLightingLayer'));
 const WarehouseYardMarkings = lazy(() => import('./WarehouseYardMarkings'));
@@ -97,21 +97,23 @@ const WarehouseWorldScene = ({
   } = interaction;
   const layout = motionLayout ?? desiredLayout;
   const hasPendingLayout = layout !== desiredLayout || data.parkingCapacity !== interaction.parkingCapacity;
+  const sensorZones = layout === desiredLayout ? interaction.sensorZones : undefined;
   const floor = <WarehouseFloor batches={layout.floor} geometry={geometry} hasShadows={hasShadows} />;
   const staffAreas = layout === desiredLayout ? interaction.staffAreas : undefined;
   const equipment = interaction.equipment;
   const hasEquipment = equipment !== undefined && (equipment.units.length > 0 || equipment.stations.length > 0);
   const renderFloor = (current: WarehouseLayoutValue): ReactElement => (
-    staffAreas !== undefined && staffAreas.length > 0
+    (staffAreas?.length ?? 0) > 0 || (sensorZones?.size ?? 0) > 0
       ? (
           <Suspense fallback={floor}>
-            <WarehouseStaffFloor
+            <WarehouseOperationsFloor
               areas={staffAreas}
               bounds={staffBounds}
               geometry={geometry}
               hasShadows={hasShadows}
               interaction={interaction}
               layout={current}
+              sensorZones={sensorZones}
               topology={data.topology}
             />
           </Suspense>

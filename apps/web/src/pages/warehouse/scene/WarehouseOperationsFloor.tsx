@@ -24,25 +24,41 @@ import type { WarehouseLayoutValue } from './warehouseLayout';
 
 import { createWarehouseStaffOverlay } from './createWarehouseStaffOverlay';
 import { WarehouseFloor } from './WarehouseFloor';
+import {
+  addWarehouseSensorTiles,
+  buildWarehouseSensorLayout,
+} from './warehouseSensorLayout';
 import { buildWarehouseStaffLayout } from './warehouseStaffLayout';
 
-interface WarehouseStaffFloorProps {
-  areas: readonly WarehouseSceneStaffAreaValue[];
+interface WarehouseOperationsFloorProps {
+  areas: readonly WarehouseSceneStaffAreaValue[] | undefined;
   bounds: RefObject<readonly WarehouseStaffLabelBoundsValue[]>;
   geometry: BufferGeometry;
   hasShadows: boolean;
   interaction: WarehouseSceneInteractionValue;
   layout: WarehouseLayoutValue;
+  sensorZones: WarehouseSceneInteractionValue['sensorZones'];
   topology: WarehouseTopology;
 }
 
-const WarehouseStaffFloor = ({
-  areas, bounds, geometry, hasShadows, interaction, layout, topology,
-}: WarehouseStaffFloorProps): ReactElement => {
+const WarehouseOperationsFloor = ({
+  areas, bounds, geometry, hasShadows, interaction, layout, sensorZones, topology,
+}: WarehouseOperationsFloorProps): ReactElement => {
   const canvas = useThree(state => state.gl.domElement);
   const invalidate = useThree(state => state.invalidate);
   const overlay = useRef<ReturnType<typeof createWarehouseStaffOverlay>>(undefined);
-  const placement = useMemo(() => buildWarehouseStaffLayout(areas, topology, layout), [areas, layout, topology]);
+  const placement = useMemo(() => buildWarehouseStaffLayout(areas ?? [], topology, layout), [areas, layout, topology]);
+  const sensors = useMemo(() => sensorZones === undefined ? undefined : buildWarehouseSensorLayout(topology, sensorZones),
+    [sensorZones, topology]);
+  const floor = useMemo(() => {
+    if (sensors === undefined) {
+      return placement.floor;
+    }
+    const style = getComputedStyle(canvas);
+    const normal = style.getPropertyValue('--world-water').trim();
+    const alert = style.getPropertyValue('--color-status-alarm').trim();
+    return addWarehouseSensorTiles(placement.floor, sensors, normal, alert);
+  }, [canvas, placement.floor, sensors]);
   const { formatStaffOverflow, onStaffSelect, selectedStaffId, staffOverlayHost } = interaction;
 
   useLayoutEffect(() => {
@@ -59,15 +75,15 @@ const WarehouseStaffFloor = ({
   }, [bounds, canvas, staffOverlayHost]);
 
   useLayoutEffect(() => {
-    overlay.current?.update(placement, { formatStaffOverflow, onStaffSelect, selectedStaffId });
+    overlay.current?.update(placement, { formatStaffOverflow, onStaffSelect, selectedStaffId, sensors: sensors?.markers });
     invalidate();
-  }, [canvas, formatStaffOverflow, invalidate, onStaffSelect, placement, selectedStaffId, staffOverlayHost]);
+  }, [canvas, formatStaffOverflow, invalidate, onStaffSelect, placement, selectedStaffId, sensors, staffOverlayHost]);
 
   useFrame(({ camera, size }) => {
     overlay.current?.project(camera, size.width, size.height);
   }, -0.25);
 
-  return <WarehouseFloor batches={placement.floor} geometry={geometry} hasShadows={hasShadows} />;
+  return <WarehouseFloor batches={floor} geometry={geometry} hasShadows={hasShadows} />;
 };
 
-export default WarehouseStaffFloor;
+export default WarehouseOperationsFloor;

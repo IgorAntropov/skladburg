@@ -110,6 +110,26 @@ describe('projected warehouse staff', () => {
     expect(root.querySelector('button')?.style.transform).toBe('translate3d(100.00px,53.00px,0)');
   });
 
+  it('projects temperature warnings without staff access and removes them when access is lost', () => {
+    const empty = { actors: [], floor: new Map(), markers: [] };
+    const position: [number, number, number] = [0, 0, 0];
+    const sensor = { hasActiveAlert: true, position, zoneId: 'cold' };
+    overlay.update(empty, { ...settings, sensors: [sensor] });
+    overlay.project(camera, 200, 200);
+    const icon = root.querySelector<HTMLElement>('[data-testid="warehouse-scene-sensor-cold"]');
+    expect(icon?.hidden).toBe(false);
+    expect(icon?.dataset.state).toBe('active');
+    expect(icon?.querySelector('svg')).toBeTruthy();
+    expect(root.querySelector('button')).toBeNull();
+    overlay.update(empty, { ...settings, sensors: [{ ...sensor, hasActiveAlert: false }] });
+    expect(icon?.dataset.state).toBe('normal');
+    camera.rotation.y = Math.PI / 2;
+    overlay.project(camera, 200, 200);
+    expect(icon?.hidden).toBe(true);
+    overlay.update(empty, settings);
+    expect(icon?.isConnected).toBe(false);
+  });
+
   it('rejects a round-trip drag, a second finger, a cancelled gesture and a mouse outside its radius', () => {
     sendPointer('pointerdown', 100);
     sendPointer('pointermove', 115);

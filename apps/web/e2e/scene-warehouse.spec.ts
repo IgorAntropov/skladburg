@@ -37,6 +37,7 @@ import {
   OWN_NETWORK_SITES,
   PERSONAS,
 } from './fixtures/demoData.ts';
+import { freezeEngineClock } from './fixtures/engineClock.ts';
 import { createStoreGraphicsPreferenceIfAbsentScript } from './fixtures/graphicsPreference.ts';
 import {
   toObjectHash,
@@ -46,6 +47,7 @@ import { storeSixDockWarehouse } from './fixtures/sixDockWarehouse.ts';
 import { test } from './fixtures/test.ts';
 import { createStoreSystemThemeScript } from './fixtures/themePreference.ts';
 import { DESKTOP_VIEWPORT } from './fixtures/viewports.ts';
+import { createAssistantRobot } from './robots/assistant-robot.ts';
 import { DEAL_CUSTOMER } from './robots/deal-worker-robot.ts';
 import { createEngineWorkerRobot } from './robots/engine-worker-robot.ts';
 import {
@@ -68,6 +70,7 @@ import {
   prepareWarehouseDelivery,
   scanCode,
 } from './robots/warehouse-delivery-robot.ts';
+import { createWarehouseRobot } from './robots/warehouse-robot.ts';
 import {
   openTripPicking,
   scanDeliveredPallet,
@@ -75,6 +78,10 @@ import {
   scanTripPallet,
   TRIP_ORIGIN_WAREHOUSE_ID,
 } from './robots/warehouse-trip-handoff-robot.ts';
+import {
+  installYardMarkingSceneProbe,
+  readYardMarkingSceneProbe,
+} from './robots/yard-marking-scene-probe.ts';
 
 test.use({ viewport: DESKTOP_VIEWPORT });
 
@@ -87,6 +94,9 @@ const MIN_YARD_HANDOFF_FRAMES = 32;
 const SIX_DOCK_PROMOTIONS_TIMEOUT_MS = 60_000;
 const CAB_POSITION_TOLERANCE_PX = 10;
 const CANVAS_ONLY_STYLE = 'body * { visibility: hidden !important; } canvas { visibility: visible !important; }';
+const SENSOR_MARKER_ID = 'warehouse-scene-sensor-8f000004-0000-4000-8000-000000000001';
+const SENSOR_SCENE_STYLE = `${CANVAS_ONLY_STYLE} [data-testid="${SENSOR_MARKER_ID}"], [data-testid="${SENSOR_MARKER_ID}"] *`
+  + ' { visibility: visible !important; }';
 const KAZAN_WAREHOUSE_ID = OWN_NETWORK_SITES[2].id;
 const COTTAGE_SSCC = '000000000000000017';
 const YOGURT_SSCC = '000000000000000024';
@@ -127,6 +137,68 @@ const projectCabLane = ({ x, y }: TruckCabPositionValue): number => y * Math.sqr
 
 const hasCabAt = (cabs: readonly TruckCabPositionValue[], target: TruckCabPositionValue): boolean =>
   cabs.some(cab => Math.hypot(cab.x - target.x, cab.y - target.y) < CAB_POSITION_TOLERANCE_PX);
+
+test('updates the cold room heat map on the same idle warehouse canvas', async ({ page }, testInfo) => {
+  test.setTimeout(90_000);
+  await page.addInitScript({ content: DRAW_COUNTER_INIT_SCRIPT });
+  await page.addInitScript(installYardMarkingSceneProbe, false);
+  await page.addInitScript({ content: createStoreSystemThemeScript() });
+  await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+  const scene = createSceneRobot(page);
+  scene.watchPageErrors();
+  await createPersonaRobot(page).openAsPersona(toObjectHash(toWarehouseRoute(KAZAN_WAREHOUSE_ID)), PERSONAS.freshCustomer.id);
+  await createAssistantRobot(page).dismissReplica('digest');
+  await createWarehouseRobot(page).openSensorsTab();
+  const status = page.getByTestId(/^warehouse-sensor-status-/u);
+  await expect(status).toHaveAttribute('data-state', 'normal');
+  const advance = await freezeEngineClock(page);
+  await scene.chooseGraphicsPreference('low');
+  await scene.expectSceneState('ready');
+  await scene.expectOneCanvas();
+  const canvas = page.getByTestId('scene-viewport').locator('canvas');
+  const original = await canvas.elementHandle();
+  const viewToggle = page.getByTestId('warehouse-scene-view-toggle');
+  await viewToggle.click();
+  await expect(viewToggle).toHaveAttribute('aria-expanded', 'false');
+  const marker = page.getByTestId(SENSOR_MARKER_ID);
+  await expect(marker).toBeVisible();
+  await expect(marker).toHaveAttribute('data-state', 'normal');
+  await scene.waitForIdle();
+  const normalCalls = (await readYardMarkingSceneProbe(page)).lastFrameDrawCalls;
+  expect(normalCalls).toBeGreaterThan(0);
+  const before = await scene.readDrawFrames();
+  await advance(4 * MINUTE_MS);
+  await expect(marker).toHaveAttribute('data-state', 'active');
+  await scene.waitForDrawFramesToExceed(before, 'The heat map must redraw for the confirmed alert');
+  await scene.waitForIdle();
+  await scene.expectNoDrawFramesFor(REST_PERIOD_MS);
+  const activeCalls = (await readYardMarkingSceneProbe(page)).lastFrameDrawCalls;
+  expect(activeCalls).toBeGreaterThan(0);
+  expect(activeCalls).toBeLessThanOrEqual(normalCalls);
+  await canvas.screenshot({ path: testInfo.outputPath('warehouse-heat-map-alert-light.png'), style: SENSOR_SCENE_STYLE });
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await scene.expectThemeAttribute('dark');
+  await scene.waitForIdle();
+  await canvas.screenshot({ path: testInfo.outputPath('warehouse-heat-map-alert-dark.png'), style: SENSOR_SCENE_STYLE });
+  const during = await scene.readDrawFrames();
+  await advance(3 * MINUTE_MS);
+  await expect(marker).toHaveAttribute('data-state', 'normal');
+  await scene.waitForDrawFramesToExceed(during, 'The heat map must redraw when the cold room returns to normal');
+  await scene.waitForIdle();
+  await scene.expectNoDrawFramesFor(REST_PERIOD_MS);
+  await scene.expectOneCanvas();
+  const resolvedCalls = (await readYardMarkingSceneProbe(page)).lastFrameDrawCalls;
+  expect(resolvedCalls).toBe(normalCalls);
+  await testInfo.attach('cold-room-draw-calls', {
+    body: JSON.stringify({ activeCalls, normalCalls, resolvedCalls }), contentType: 'application/json',
+  });
+  expect(await canvas.evaluate((element, initial) => element === initial, original)).toBe(true);
+  await canvas.screenshot({ path: testInfo.outputPath('warehouse-heat-map-resolved-dark.png'), style: SENSOR_SCENE_STYLE });
+  await viewToggle.click();
+  await expect(status).toHaveAttribute('data-state', 'resolved');
+  await original.dispose();
+  expect(scene.readPageErrors()).toEqual([]);
+});
 
 test('moves a rack preview and renders the saved rack on the same warehouse canvas', async ({ page }, testInfo) => {
   test.setTimeout(90_000);

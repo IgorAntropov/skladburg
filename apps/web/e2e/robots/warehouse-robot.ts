@@ -13,6 +13,7 @@ export interface WarehouseRobotValue {
   expectStaffPlan: (areaId: string, planned: number, difference: number) => Promise<void>;
   expectStaffShift: (onShift: number, onBreak: number, offSite: number) => Promise<void>;
   openEquipmentTab: () => Promise<void>;
+  openSensorsTab: () => Promise<void>;
   openStaffTab: () => Promise<void>;
 }
 
@@ -41,6 +42,9 @@ export const createWarehouseRobot = (page: Page): WarehouseRobotValue => {
     },
     async openEquipmentTab(): Promise<void> {
       await workspace.locator('button[id$="-trigger-equipment"]').click();
+    },
+    async openSensorsTab(): Promise<void> {
+      await workspace.locator('button[id$="-trigger-sensors"]').click();
     },
     async openStaffTab(): Promise<void> {
       await workspace.locator('button[id$="-trigger-staff"]').click();

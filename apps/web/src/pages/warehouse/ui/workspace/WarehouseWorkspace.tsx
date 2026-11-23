@@ -100,6 +100,7 @@ interface WarehouseWorkspaceProps {
 const loadWarehousePanels = createCachedModuleLoader(() => import('./warehousePanels'));
 const loadWarehouseEquipment = createCachedModuleLoader(() => import('./WarehouseEquipment'));
 const loadWarehouseRackPlacement = createCachedModuleLoader(() => import('../layout/WarehouseRackPlacement'));
+const loadWarehouseSensors = createCachedModuleLoader(() => import('./WarehouseSensors'));
 const loadWarehouseStaffPresence = createCachedModuleLoader(() => import('./WarehouseStaffPresence'));
 const loadWarehouseYardDispatch = createCachedModuleLoader(() => import('./WarehouseYardDispatch'));
 const loadWarehouseYardPolicy = createCachedModuleLoader(() => import('./WarehouseYardPolicyEditor'));
@@ -200,6 +201,7 @@ const WarehouseWorkspaceContent = ({
   const canViewDeals = useCan(PermissionCode.DEAL_VIEW, { kind: 'organization' });
   const canViewPolicy = useCan(PermissionCode.YARD_VIEW, { kind: 'organization' });
   const canViewProfiles = useCan(PermissionCode.STAFF_PROFILE_VIEW, { kind: 'warehouse', warehouseId: warehouse.id });
+  const canViewSensors = useCan(PermissionCode.SENSOR_VIEW, { kind: 'warehouse', warehouseId: warehouse.id });
   const canViewStaff = useCan(PermissionCode.STAFF_VIEW, { kind: 'warehouse', warehouseId: warehouse.id });
   const workPanelId = useId();
   const { ref: policyButtonRef, requestFocus: requestPolicyFocus } = useFocusHandoff<HTMLButtonElement>('warehouse-yard-policy');
@@ -445,6 +447,21 @@ const WarehouseWorkspaceContent = ({
       ),
       id: 'equipment',
       label: t('warehouseWork.equipmentTab'),
+    });
+  }
+
+  if (canViewSensors) {
+    const zones = workspace.canViewTopology && !isReadAccessDenied(workspace.topology.error)
+      ? workspace.topology.data?.storageZones
+      : undefined;
+    tabs.push({
+      content: !isSceneOpen && (
+        <WarehousePanelSlot key="sensors" loader={loadWarehouseSensors}>
+          {({ WarehouseSensors }) => <WarehouseSensors t={t} timeZone={warehouse.timeZone} warehouseId={warehouse.id} zones={zones} />}
+        </WarehousePanelSlot>
+      ),
+      id: 'sensors',
+      label: t('warehouseWork.sensors'),
     });
   }
 

@@ -70,6 +70,7 @@ export interface WarehouseSceneInteractionValue {
   scannedCell: undefined | WarehouseSceneScanValue;
   selectedCellId: string | undefined;
   selectedStaffId?: string | undefined;
+  sensorZones?: ReadonlyMap<string, boolean> | undefined;
   staffAreas?: readonly WarehouseSceneStaffAreaValue[] | undefined;
   staffOverlayHost?: RefObject<HTMLDivElement | null> | undefined;
   vehicleMarkings?: ReadonlyMap<string, WarehouseYardVehicleMarkingVisualValue> | undefined;

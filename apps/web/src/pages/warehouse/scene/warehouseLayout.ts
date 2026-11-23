@@ -33,6 +33,7 @@ import {
 } from './warehouseYardRoads';
 
 export interface WarehouseBoxValue {
+  color?: string | undefined;
   position: VectorValue;
   size: VectorValue;
 }

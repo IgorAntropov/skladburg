@@ -10,7 +10,10 @@ import {
   useLayoutEffect,
   useRef,
 } from 'react';
-import { Matrix4 } from 'three';
+import {
+  Color,
+  Matrix4,
+} from 'three';
 
 import type { WorldPaletteKeyValue } from '@/shared/3d';
 
@@ -39,9 +42,18 @@ export const WarehouseInstances = ({
       return;
     }
     const matrix = new Matrix4();
-    for (const [index, { position, size }] of boxes.entries()) {
+    let tint: Color | undefined;
+    mesh.instanceColor?.array.fill(1);
+    for (const [index, { color, position, size }] of boxes.entries()) {
       matrix.makeScale(...size).setPosition(...position);
       mesh.setMatrixAt(index, matrix);
+      if (color !== undefined) {
+        tint ??= new Color();
+        mesh.setColorAt(index, tint.set(color));
+      }
+    }
+    if (mesh.instanceColor !== null) {
+      mesh.instanceColor.needsUpdate = true;
     }
     mesh.instanceMatrix.needsUpdate = true;
     mesh.computeBoundingSphere();

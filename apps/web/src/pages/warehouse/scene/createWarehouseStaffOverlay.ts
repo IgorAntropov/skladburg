@@ -8,12 +8,14 @@ import {
 
 import type { WarehouseSceneInteractionValue } from '../model/warehouseSceneInteraction';
 import type { WarehouseActorHitValue } from './bindWarehouseActorPicking';
+import type { WarehouseSensorLayoutValue } from './warehouseSensorLayout';
 import type {
   WarehouseStaffLayoutValue,
   WarehouseStaffMarkerValue,
 } from './warehouseStaffLayout';
 
 import { bindWarehouseActorPicking } from './bindWarehouseActorPicking';
+import { updateWarehouseSensorMarker } from './updateWarehouseSensorMarker';
 
 export interface WarehouseStaffLabelBoundsValue {
   labelHeight: number;
@@ -32,6 +34,7 @@ interface StaffOverlaySettingsValue {
   formatStaffOverflow: WarehouseSceneInteractionValue['formatStaffOverflow'];
   onStaffSelect: WarehouseSceneInteractionValue['onStaffSelect'];
   selectedStaffId: string | undefined;
+  sensors?: undefined | WarehouseSensorLayoutValue['markers'];
 }
 
 interface StaffOverlayValue {
@@ -218,6 +221,11 @@ export const createWarehouseStaffOverlay = (
         const id = `area:${marker.areaId}`;
         retained.add(id);
         updateMarker(ensureNode(id, 'span', marker.x, 1.83, marker.z), marker, settings);
+      }
+      for (const marker of settings.sensors ?? []) {
+        const id = `sensor:${marker.zoneId}`;
+        retained.add(id);
+        updateWarehouseSensorMarker(ensureNode(id, 'span', ...marker.position), marker);
       }
       for (const actor of actors) {
         retained.add(actor.staffId);

@@ -48,6 +48,7 @@ import type { WarehouseYardVehicleMarkingVisualValue } from '../model/warehouseY
 
 import { useWarehouseEquipment } from '../api/useWarehouseEquipment';
 import { useWarehouseSceneStaff } from '../api/useWarehouseSceneStaff';
+import { useWarehouseSensorZones } from '../api/useWarehouseSensors';
 import { useWarehouseYardLight } from '../api/useWarehouseYardLight';
 import { useWarehouseYardRefresh } from '../api/useWarehouseYardRefresh';
 import { warehouseWorkspaceKey } from '../api/warehouseWorkspaceKey';
@@ -76,6 +77,7 @@ interface WarehouseWorkspaceSceneProps extends Omit<
   | 'onStaffSelect'
   | 'parkingCapacity'
   | 'selectedStaffId'
+  | 'sensorZones'
   | 'staffAreas'
   | 'staffOverlayHost'
 > {
@@ -119,6 +121,7 @@ const WarehouseWorkspaceScene = ({
   const factsForEquipment = canShowEquipment && !isReadAccessDenied(fleet.error) ? fleet.data : undefined;
   const equipment = useMemo(() => projectWarehouseSceneEquipment(factsForEquipment, i18n), [factsForEquipment, i18n]);
   const staff = useWarehouseSceneStaff(warehouseId, isSceneCameraReady && topology != null, focusRequest);
+  const sensorZones = useWarehouseSensorZones(warehouseId, isSceneCameraReady && topology != null);
   const isNight = useWarehouseYardLight(timeZone, isSceneCameraReady && topology != null);
   const [lastParking, setLastParking] = useState<WarehouseSceneParkingValue>();
   const [lastFacts, setLastFacts] = useState<WarehouseYardFactsValue>();
@@ -213,6 +216,7 @@ const WarehouseWorkspaceScene = ({
           scannedCell,
           selectedCellId,
           selectedStaffId: staff.selectedStaffId,
+          sensorZones,
           staffAreas: staff.staffAreas,
           staffOverlayHost,
           vehicleMarkings: sceneMarkings,

@@ -182,6 +182,7 @@ export const catalog = {
   'warehouseWork.scanMatched': 'Код найден.',
   'warehouseWork.scanOpen': 'Сканировать код',
   'warehouseWork.selectedCell': 'Остаток в выбранной ячейке',
+  'warehouseWork.sensors': 'Датчики',
   'warehouseWork.ship': 'Подтвердить отгрузку',
   'warehouseWork.sscc': 'SSCC',
   'warehouseWork.staffArea': 'Участок',

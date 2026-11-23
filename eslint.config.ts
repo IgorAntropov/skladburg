@@ -91,6 +91,10 @@ const lazyWarehouseSupplyPolicyFiles = [
   'apps/web/src/pages/warehouse/ui/workspace/WarehouseReplenishmentPolicyForm.tsx',
   'apps/web/src/pages/warehouse/ui/workspace/WarehouseReplenishmentPolicyValues.tsx',
 ];
+const lazyWarehouseReplenishmentProposalFiles = [
+  'apps/web/src/pages/warehouse/api/useReplenishmentProposal.ts',
+  'apps/web/src/pages/warehouse/ui/workspace/WarehouseReplenishmentProposal.tsx',
+];
 const lazyWarehouseYardDispatchFormFiles = [
   'apps/web/src/pages/warehouse/api/useYardDispatchForm.ts',
   'apps/web/src/pages/warehouse/ui/workspace/WarehouseYardDispatchForm.tsx',
@@ -525,6 +529,10 @@ const warehouseYardPolicyChunkLazyRestriction: LazyModuleRestrictionValue = {
 const warehouseSupplyPolicyChunkLazyRestriction: LazyModuleRestrictionValue = {
   moduleLabel: 'the warehouse supply policy chunk',
   regex: '(^|/)(WarehouseReplenishmentPolicy(?:Form|Values)?|replenishmentPolicyForm|useReplenishmentPolicy(?:Partners)?)(\\.[^/]+)?$',
+};
+const warehouseReplenishmentProposalChunkLazyRestriction: LazyModuleRestrictionValue = {
+  moduleLabel: 'the warehouse replenishment proposal chunk',
+  regex: '(^|/)(WarehouseReplenishmentProposal|useReplenishmentProposal)(\\.[^/]+)?$',
 };
 const warehouseYardDispatchChunkLazyRestriction: LazyModuleRestrictionValue = {
   moduleLabel: 'the warehouse yard dispatch chunk',
@@ -1330,6 +1338,7 @@ export default defineConfig(
       ...lazyWarehouseYardPolicyFiles,
       ...lazyWarehouseSupplyPolicyFiles,
       ...lazyWarehouseYardDispatchFiles,
+      ...lazyWarehouseReplenishmentProposalFiles,
     ],
     rules: createLazyModuleRules(
       [
@@ -1339,6 +1348,7 @@ export default defineConfig(
         warehouseYardPolicyChunkLazyRestriction,
         warehouseSupplyPolicyChunkLazyRestriction,
         warehouseYardDispatchChunkLazyRestriction,
+        warehouseReplenishmentProposalChunkLazyRestriction,
       ],
       sourceBoundaryImportRestrictions,
     ),
@@ -1353,6 +1363,7 @@ export default defineConfig(
         warehouseYardPolicyChunkLazyRestriction,
         warehouseSupplyPolicyChunkLazyRestriction,
         warehouseYardDispatchChunkLazyRestriction,
+        warehouseReplenishmentProposalChunkLazyRestriction,
       ],
       sourceBoundaryImportRestrictions,
     ),
@@ -1367,6 +1378,7 @@ export default defineConfig(
         warehouseYardPolicyChunkLazyRestriction,
         warehouseSupplyPolicyChunkLazyRestriction,
         warehouseYardDispatchChunkLazyRestriction,
+        warehouseReplenishmentProposalChunkLazyRestriction,
       ],
       sourceBoundaryImportRestrictions,
     ),
@@ -1381,6 +1393,7 @@ export default defineConfig(
         warehouseYardPolicyChunkLazyRestriction,
         warehouseSupplyPolicyChunkLazyRestriction,
         warehouseYardDispatchChunkLazyRestriction,
+        warehouseReplenishmentProposalChunkLazyRestriction,
       ],
       sourceBoundaryImportRestrictions,
     ),
@@ -1395,6 +1408,7 @@ export default defineConfig(
         warehouseReceivingLayoutFormChunkLazyRestriction,
         warehouseSupplyPolicyChunkLazyRestriction,
         warehouseYardDispatchChunkLazyRestriction,
+        warehouseReplenishmentProposalChunkLazyRestriction,
       ],
       sourceBoundaryImportRestrictions,
     ),
@@ -1408,6 +1422,22 @@ export default defineConfig(
         warehouseInitializeFormChunkLazyRestriction,
         warehouseReceivingLayoutFormChunkLazyRestriction,
         warehouseYardPolicyChunkLazyRestriction,
+        warehouseYardDispatchChunkLazyRestriction,
+        warehouseReplenishmentProposalChunkLazyRestriction,
+      ],
+      sourceBoundaryImportRestrictions.filter(restriction => restriction !== moneySegmentImportRestriction),
+    ),
+  },
+  {
+    files: lazyWarehouseReplenishmentProposalFiles,
+    ignores: webTestFiles,
+    rules: createLazyModuleRules(
+      [
+        warehouseReceiveFormChunkLazyRestriction,
+        warehouseInitializeFormChunkLazyRestriction,
+        warehouseReceivingLayoutFormChunkLazyRestriction,
+        warehouseYardPolicyChunkLazyRestriction,
+        warehouseSupplyPolicyChunkLazyRestriction,
         warehouseYardDispatchChunkLazyRestriction,
       ],
       sourceBoundaryImportRestrictions.filter(restriction => restriction !== moneySegmentImportRestriction),
@@ -1423,6 +1453,7 @@ export default defineConfig(
         warehouseReceivingLayoutFormChunkLazyRestriction,
         warehouseYardPolicyChunkLazyRestriction,
         warehouseSupplyPolicyChunkLazyRestriction,
+        warehouseReplenishmentProposalChunkLazyRestriction,
       ],
       sourceBoundaryImportRestrictions,
     ),

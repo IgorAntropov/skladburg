@@ -393,6 +393,8 @@ export const createEngineWithTasks = async (
     (await import('../modules/logistics/index')).createLogisticsHandler(runtime, supportAudit));
   const replenishmentPolicyHandler = deferEngineHandler(async () =>
     (await import('../modules/wms/replenishmentPolicyService')).createReplenishmentPolicyHandler(runtime, supportAudit));
+  const replenishmentProposalHandler = deferEngineHandler(async () =>
+    (await import('../modules/wms/replenishmentProposalService')).createReplenishmentProposalHandler(runtime, supportAudit));
   const tripDocumentsHandler = deferEngineHandler(async () =>
     (await import('../modules/logistics/tripDocumentsService')).createTripDocumentsHandler(runtime, supportAudit));
   const warehouseEquipmentHandler = deferEngineHandler(async () =>
@@ -424,6 +426,10 @@ export const createEngineWithTasks = async (
 
     if (pathname.startsWith('/wms.v1.ReplenishmentPolicyService/')) {
       return replenishmentPolicyHandler(request);
+    }
+
+    if (pathname.startsWith('/wms.v1.ReplenishmentProposalService/')) {
+      return replenishmentProposalHandler(request);
     }
 
     if (pathname.startsWith('/wms.v1.WarehouseEquipmentService/')) {

@@ -46,12 +46,7 @@ const policyValue = (policy: Locator, field: PolicyInputValue | PolicySelectValu
   policy.getByTestId(`${POLICY_TEST_ID}-value-${field}`);
 
 const openPolicy = async (page: Page): Promise<void> => {
-  await createWarehouseRobot(page).openStockTab();
-  const forecast = page.getByTestId('warehouse-stock-forecast-toggle');
-  await expect(forecast).toBeVisible();
-  if (await forecast.getAttribute('aria-expanded') === 'false') {
-    await forecast.click();
-  }
+  await createWarehouseRobot(page).openStockForecast();
   await expect(page.getByTestId('warehouse-stock-forecast')).toContainText(GOLDEN_APPLES.name);
   await page.getByTestId(`${POLICY_TEST_ID}-open`).click();
   await expect(page.getByTestId(POLICY_TEST_ID)).toBeVisible();

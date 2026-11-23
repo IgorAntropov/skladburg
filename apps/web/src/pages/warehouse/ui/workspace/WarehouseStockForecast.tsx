@@ -1,7 +1,6 @@
 import type { WarehouseStockForecast } from '@skladburg/contracts/wms/v1/warehouse_stock_forecast';
 import type { ReactElement } from 'react';
 
-import { BaseUnit } from '@skladburg/contracts/catalog/v1/catalog';
 import {
   WarehouseStockForecastSource,
   WarehouseStockForecastState,
@@ -18,7 +17,12 @@ import type { WarehouseWorkTranslate } from '../../i18n/workspaceSection';
 
 import { useWarehouseStockForecast } from '../../api/useWarehouseStockForecast';
 import { warehouseStockForecastMessages } from '../../i18n/warehouseStockForecastRu';
+import {
+  formatForecastQuantity,
+  formatWarehouseDecimal,
+} from '../../model/formatForecastValue';
 import { WarehouseReplenishmentPolicySlot } from './WarehouseReplenishmentPolicySlot';
+import { WarehouseReplenishmentProposalSlot } from './WarehouseReplenishmentProposalSlot';
 
 interface ForecastDetailsProps {
   forecast: WarehouseStockForecast;
@@ -30,19 +34,6 @@ interface WarehouseStockForecastProps {
   t: WarehouseWorkTranslate;
   warehouseId: string;
 }
-
-const formatDecimal = (locale: string, amount: bigint, fractionDigits: number): string => {
-  const scale = 10n ** BigInt(fractionDigits);
-  const format = new Intl.NumberFormat(locale);
-  const whole = format.format(amount / scale);
-  const fraction = amount % scale;
-  if (fraction === 0n) {
-    return whole;
-  }
-  const decimal = format.formatToParts(0.1).find(part => part.type === 'decimal')?.value ?? '.';
-  const fractionFormat = new Intl.NumberFormat(locale, { minimumIntegerDigits: fractionDigits, useGrouping: false });
-  return whole + decimal + fractionFormat.format(fraction);
-};
 
 const STATE = {
   [WarehouseStockForecastState.INSUFFICIENT_HISTORY]: 'insufficient-history',
@@ -59,19 +50,7 @@ const ForecastDetails = ({ forecast, t }: ForecastDetailsProps): ReactElement =>
     availableQuantityBase, baseUnit, consumedQuantityBase, coverageDaysHundredths, dailyForecastQuantityBase,
     historyFrom, historyUntilExclusive, observedDays, productName, seasonFactorPermille, source, state, weekdayFactorPermille,
   } = forecast;
-  const formatQuantity = (value: bigint): string => {
-    const format = new Intl.NumberFormat(locale);
-    switch (baseUnit) {
-      case BaseUnit.GRAM:
-        return text('warehouseStockForecast.kilogram', { quantity: formatDecimal(locale, value, 3) });
-      case BaseUnit.MILLILITER:
-        return text('warehouseStockForecast.liter', { quantity: formatDecimal(locale, value, 3) });
-      case BaseUnit.PIECE:
-        return t('warehouseWork.unitPiece', { quantity: format.format(value) });
-      default:
-        return t('warehouseWork.unitUnknown', { quantity: format.format(value) });
-    }
-  };
+  const formatQuantity = (value: bigint): string => formatForecastQuantity(baseUnit, value, locale, t, text);
   const metrics = [
     { id: 'available', label: 'warehouseStockForecast.available', value: availableQuantityBase },
     { id: 'consumed', label: 'warehouseStockForecast.consumed', value: consumedQuantityBase },
@@ -108,7 +87,7 @@ const ForecastDetails = ({ forecast, t }: ForecastDetailsProps): ReactElement =>
           <div className="flex flex-wrap items-baseline justify-between gap-x-3 py-1.5" key={id}>
             <dt>{text(label)}</dt>
             <dd className="font-semibold tabular-nums" data-testid={`warehouse-stock-forecast-${id}`} data-value={String(value)}>
-              {id === 'coverage' ? formatDecimal(locale, value, 2) : formatQuantity(value)}
+              {id === 'coverage' ? formatWarehouseDecimal(locale, value, 2) : formatQuantity(value)}
             </dd>
           </div>
         ))}
@@ -131,8 +110,8 @@ const ForecastDetails = ({ forecast, t }: ForecastDetailsProps): ReactElement =>
         {hasFactors && (
           <p>
             {text('warehouseStockForecast.factors', {
-              season: formatDecimal(locale, BigInt(seasonFactorPermille), 3),
-              weekday: formatDecimal(locale, BigInt(weekdayFactorPermille), 3),
+              season: formatWarehouseDecimal(locale, BigInt(seasonFactorPermille), 3),
+              weekday: formatWarehouseDecimal(locale, BigInt(weekdayFactorPermille), 3),
             })}
           </p>
         )}
@@ -169,6 +148,13 @@ export const WarehouseStockForecastPanel = ({ onEditingSupplyChange, t, warehous
                 onEditingChange={onEditingSupplyChange}
                 productId={forecast.productId}
                 productName={forecast.productName}
+                warehouseId={warehouseId}
+              />
+              <WarehouseReplenishmentProposalSlot
+                key={`proposal-${forecast.productId}`}
+                productId={forecast.productId}
+                productName={forecast.productName}
+                t={t}
                 warehouseId={warehouseId}
               />
             </div>

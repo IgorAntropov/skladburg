@@ -24,6 +24,7 @@ import { WarehousePickingService } from '@skladburg/contracts/wms/v1/picking';
 import { WarehouseReceivingService } from '@skladburg/contracts/wms/v1/receiving';
 import { WarehouseReceivingLayoutService } from '@skladburg/contracts/wms/v1/receiving_layout';
 import { ReplenishmentPolicyService } from '@skladburg/contracts/wms/v1/replenishment_policy';
+import { ReplenishmentProposalService } from '@skladburg/contracts/wms/v1/replenishment_proposal';
 import { WarehouseStockService } from '@skladburg/contracts/wms/v1/stock';
 import { WarehouseTopologyService } from '@skladburg/contracts/wms/v1/topology';
 import { WarehouseEquipmentService } from '@skladburg/contracts/wms/v1/warehouse_equipment';
@@ -50,6 +51,7 @@ export const ENGINE_SERVICES: readonly DescService[] = [
   OrganizationShowcaseService,
   PaymentService,
   ReplenishmentPolicyService,
+  ReplenishmentProposalService,
   SupportAccessService,
   SupportTicketService,
   TripDocumentsService,

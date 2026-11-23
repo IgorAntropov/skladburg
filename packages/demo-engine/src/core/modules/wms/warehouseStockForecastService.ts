@@ -8,7 +8,6 @@ import type { Warehouse } from '@skladburg/contracts/organization/v1/organizatio
 import { create } from '@bufbuild/protobuf';
 import { timestampFromMs } from '@bufbuild/protobuf/wkt';
 import { EntityKind } from '@skladburg/contracts/common/v1/entity';
-import { StockStatus } from '@skladburg/contracts/wms/v1/stock';
 import {
   GetWarehouseStockForecastResponseSchema,
   type WarehouseStockForecast,
@@ -18,13 +17,11 @@ import {
   WarehouseStockForecastState,
 } from '@skladburg/contracts/wms/v1/warehouse_stock_forecast';
 
-import type { CalendarDateValue } from '../../calendar/index';
 import type { EngineRequestHandler } from '../../router/engineRouter';
 import type { IModuleRuntime } from '../moduleRuntime';
 
 import {
   addCalendarDays,
-  compareCalendarDates,
   toCalendarDate,
 } from '../../calendar/index';
 import {
@@ -36,34 +33,11 @@ import {
   readWarehouseStockForecastDemo,
   WAREHOUSE_STOCK_FORECAST_DAYS,
 } from '../../seed/warehouseStockForecastDemo';
-import { readStockBalance } from './stockRecords';
 import {
   calculateWarehouseStockForecast,
   FORECAST_NEUTRAL_FACTOR_PERMILLE,
 } from './warehouseStockForecast';
-
-const readAvailableQuantityBase = (
-  { errors, read }: IModuleRuntime,
-  warehouse: Warehouse,
-  product: Product,
-  today: CalendarDateValue,
-): bigint => {
-  let quantityBase = 0n;
-  for (const record of read.listBy('stockBalances', 'scopeId', warehouse.id)) {
-    for (const line of readStockBalance(record, warehouse.tenantId, errors).lines) {
-      const { batch } = line;
-      if (batch?.productId !== product.id || line.status !== StockStatus.AVAILABLE
-        || (batch.expiresOn !== undefined && compareCalendarDates(batch.expiresOn, today) < 0)) {
-        continue;
-      }
-      if (batch.tenantId !== warehouse.tenantId || batch.baseUnit !== product.baseUnit || line.quantityBase < 0n) {
-        throw errors.internal();
-      }
-      quantityBase += line.quantityBase;
-    }
-  }
-  return quantityBase;
-};
+import { readForecastAvailableQuantity } from './warehouseStockForecastRecords';
 
 const projectWarehouseStockForecast = (
   runtime: IModuleRuntime,
@@ -86,7 +60,7 @@ const projectWarehouseStockForecast = (
     return create(WarehouseStockForecastSchema, { ...common, state: WarehouseStockForecastState.WMS_UNAVAILABLE });
   }
 
-  const availableQuantityBase = readAvailableQuantityBase(runtime, warehouse, product, today);
+  const availableQuantityBase = readForecastAvailableQuantity(runtime.read, runtime.errors, warehouse, product, today);
   const forecast = calculateWarehouseStockForecast(today, availableQuantityBase, history);
   const amounts = [
     availableQuantityBase, forecast.consumedQuantityBase, forecast.dailyForecastQuantityBase, forecast.coverageDaysHundredths,

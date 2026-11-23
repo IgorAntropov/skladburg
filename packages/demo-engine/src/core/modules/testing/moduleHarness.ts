@@ -51,6 +51,7 @@ import { WarehousePickingService } from '@skladburg/contracts/wms/v1/picking';
 import { WarehouseReceivingService } from '@skladburg/contracts/wms/v1/receiving';
 import { WarehouseReceivingLayoutService } from '@skladburg/contracts/wms/v1/receiving_layout';
 import { ReplenishmentPolicyService } from '@skladburg/contracts/wms/v1/replenishment_policy';
+import { ReplenishmentProposalService } from '@skladburg/contracts/wms/v1/replenishment_proposal';
 import { WarehouseStockService } from '@skladburg/contracts/wms/v1/stock';
 import { WarehouseTopologyService } from '@skladburg/contracts/wms/v1/topology';
 import { WarehouseEquipmentService } from '@skladburg/contracts/wms/v1/warehouse_equipment';
@@ -90,6 +91,7 @@ import {
   createSupportTicketService,
 } from '../platform/index';
 import { createReplenishmentPolicyService } from '../wms/replenishmentPolicyService';
+import { createReplenishmentProposalService } from '../wms/replenishmentProposalService';
 import { createWarehouseEquipmentService } from '../wms/warehouseEquipmentService';
 import { createWarehouseLayoutSessionHandlers } from '../wms/warehouseLayoutSessionHandlers';
 import { createWarehousePickingService } from '../wms/warehousePickingService';
@@ -195,6 +197,7 @@ export const createModuleHarness = (): ModuleHarnessValue => {
     service(OrganizationShowcaseService, createOrganizationShowcaseService(testRuntime.runtime));
     service(PaymentService, createDeferredPaymentService(testRuntime.runtime));
     service(ReplenishmentPolicyService, createReplenishmentPolicyService(testRuntime.runtime));
+    service(ReplenishmentProposalService, createReplenishmentProposalService(testRuntime.runtime));
     service(SupportAccessService, createSupportAccessService(testRuntime.runtime));
     service(SupportTicketService, createSupportTicketService(testRuntime.runtime));
     service(UserProfileService, createUserProfileService(testRuntime.runtime));

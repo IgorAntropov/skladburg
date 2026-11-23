@@ -150,7 +150,7 @@ const respondToOrder = async (runtime: IModuleRuntime, deal: Deal): Promise<void
     ? undefined
     : await Promise.all([
         import('../wms/outboundAvailability'),
-        import('../wms/outboundReservation'),
+        import('../wms/outboundStockPlan'),
       ]);
   const availability = outbound?.[0].createOutboundAvailability(runtime, runtime.read);
   const plan = planSupplierOrder(runtime.read, deal, availability, (warehouseId, lines) => {

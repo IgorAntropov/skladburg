@@ -12,7 +12,7 @@ import { AvailabilityStatus } from '@skladburg/contracts/catalog/v1/catalog';
 import { CounterDealLineSchema } from '@skladburg/contracts/deal/v1/deal';
 
 import type { IStateReader } from '../../state/index';
-import type { OutboundDemandLineValue } from '../wms/outboundReservation';
+import type { OutboundDemandLineValue } from '../wms/outboundStockPlan';
 
 import { compareIds } from '../../state/index';
 import {

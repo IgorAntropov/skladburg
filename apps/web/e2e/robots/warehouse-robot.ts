@@ -15,6 +15,7 @@ export interface WarehouseRobotValue {
   openEquipmentTab: () => Promise<void>;
   openSensorsTab: () => Promise<void>;
   openStaffTab: () => Promise<void>;
+  openStockForecast: () => Promise<void>;
   openStockTab: () => Promise<void>;
 }
 
@@ -22,6 +23,9 @@ export const createWarehouseRobot = (page: Page): WarehouseRobotValue => {
   const organizationName = page.getByTestId('warehouse-organization-name');
   const warehouseItems = page.getByTestId('warehouse-list-item');
   const workspace = page.getByTestId('warehouse-workspace');
+  const openStockTab = async (): Promise<void> => {
+    await workspace.locator('button[id$="-trigger-stock"]').click();
+  };
 
   return {
     async expectEngineData(): Promise<void> {
@@ -50,8 +54,15 @@ export const createWarehouseRobot = (page: Page): WarehouseRobotValue => {
     async openStaffTab(): Promise<void> {
       await workspace.locator('button[id$="-trigger-staff"]').click();
     },
-    async openStockTab(): Promise<void> {
-      await workspace.locator('button[id$="-trigger-stock"]').click();
+    async openStockForecast(): Promise<void> {
+      await openStockTab();
+      const toggle = page.getByTestId('warehouse-stock-forecast-toggle');
+      await expect(toggle).toBeVisible();
+      if (await toggle.getAttribute('aria-expanded') === 'false') {
+        await toggle.click();
+      }
+      await expect(toggle).toHaveAttribute('aria-expanded', 'true');
     },
+    openStockTab,
   };
 };

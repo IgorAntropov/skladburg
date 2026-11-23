@@ -1,0 +1,85 @@
+syntax = "proto3";
+
+package wms.v1;
+
+import "buf/validate/validate.proto";
+import "catalog/v1/catalog.proto";
+import "common/v1/date.proto";
+import "common/v1/method_options.proto";
+import "common/v1/money.proto";
+import "common/v1/page.proto";
+
+enum ExpiryPromotionState {
+  EXPIRY_PROMOTION_STATE_UNSPECIFIED = 0;
+  EXPIRY_PROMOTION_STATE_OFFER_READY = 1;
+  EXPIRY_PROMOTION_STATE_RISK_WITHOUT_OFFER = 2;
+  EXPIRY_PROMOTION_STATE_INSUFFICIENT_HISTORY = 3;
+  EXPIRY_PROMOTION_STATE_ZERO_DISPATCH = 4;
+  EXPIRY_PROMOTION_STATE_EXPIRED = 5;
+}
+
+enum ExpiryPromotionForecastSource {
+  EXPIRY_PROMOTION_FORECAST_SOURCE_UNSPECIFIED = 0;
+  EXPIRY_PROMOTION_FORECAST_SOURCE_STOCK_SHIPMENTS = 1;
+  EXPIRY_PROMOTION_FORECAST_SOURCE_DEMO_HISTORY = 2;
+}
+
+enum ExpiryPromotionBlockReason {
+  EXPIRY_PROMOTION_BLOCK_REASON_UNSPECIFIED = 0;
+  EXPIRY_PROMOTION_BLOCK_REASON_DISCOUNT_FORBIDDEN = 1;
+  EXPIRY_PROMOTION_BLOCK_REASON_RULE_UNAVAILABLE = 2;
+  EXPIRY_PROMOTION_BLOCK_REASON_PRICE_UNAVAILABLE = 3;
+  EXPIRY_PROMOTION_BLOCK_REASON_DISCOUNT_UNAVAILABLE = 4;
+  EXPIRY_PROMOTION_BLOCK_REASON_BATCH_UNAVAILABLE = 5;
+}
+
+message WarehouseExpiryPromotionOffer {
+  string listing_id = 1;
+  int64 quantity_base = 2;
+  catalog.v1.PriceUnit price_unit = 3;
+  common.v1.Money tier_price = 4;
+  common.v1.Money min_price = 5;
+  common.v1.Money proposed_price = 6;
+  common.v1.Money goods_total = 7;
+  uint32 discount_basis_points = 8;
+  string proposal_token = 9;
+}
+
+message WarehouseExpiryPromotionRisk {
+  string batch_id = 1;
+  string batch_number = 2;
+  string product_id = 3;
+  string product_name = 4;
+  catalog.v1.BaseUnit base_unit = 5;
+  common.v1.CalendarDate expires_on = 6;
+  int64 available_quantity_base = 7;
+  int32 days_until_expiry = 8;
+  optional int64 sell_through_days = 9;
+  optional int64 daily_forecast_quantity_base = 10;
+  uint32 observed_days = 11;
+  ExpiryPromotionForecastSource forecast_source = 12;
+  ExpiryPromotionState state = 13;
+  ExpiryPromotionBlockReason reason = 14;
+  WarehouseExpiryPromotionOffer offer = 15;
+}
+
+message ListWarehouseExpiryPromotionsRequest {
+  string warehouse_id = 1 [(buf.validate.field).string.uuid = true];
+  common.v1.PageRequest page = 2;
+}
+
+message ListWarehouseExpiryPromotionsResponse {
+  string warehouse_id = 1;
+  common.v1.CalendarDate local_date = 2;
+  string time_zone = 3;
+  bool is_wms_enabled = 4;
+  repeated WarehouseExpiryPromotionRisk items = 5;
+  common.v1.PageResponse page = 6;
+}
+
+service WarehouseExpiryPromotionService {
+  rpc ListWarehouseExpiryPromotions(ListWarehouseExpiryPromotionsRequest) returns (ListWarehouseExpiryPromotionsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (common.v1.access).permission.name = "promotion_view";
+  }
+}

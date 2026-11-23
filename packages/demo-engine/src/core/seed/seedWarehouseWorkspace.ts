@@ -3,6 +3,7 @@ import { AvailabilityStatus } from '@skladburg/contracts/catalog/v1/catalog';
 import { hasGs1CheckDigit } from '@skladburg/contracts/forms';
 import {
   HandlingUnitKind,
+  type PostOpeningStockRequest,
   PostOpeningStockRequestSchema,
   StockStatus,
 } from '@skladburg/contracts/wms/v1/stock';
@@ -24,6 +25,7 @@ import { buildSsccKey } from '../modules/wms/stockRecords';
 import { encodeWarehouseTopology } from '../modules/wms/warehouseTopologyCodec';
 import { createRandom } from '../ports/index';
 import { createEngineState } from '../state/index';
+import { EXPIRY_PROMOTION_DEMO } from './expiryPromotionDemo';
 import {
   SeedOrganizationId,
   SeedUserId,
@@ -71,9 +73,10 @@ const createOpeningBatchNumber = (reader: IStateReader, tenantId: string, produc
   }
 };
 
-export const seedWarehouseWorkspace = (snapshot: EngineSnapshotValue): EngineSnapshotValue => {
+export const seedWarehouseWorkspace = (snapshot: EngineSnapshotValue, isNewWorld = false): EngineSnapshotValue => {
   const warehouseId = SEED_WMS_OUTBOUND_WAREHOUSE_ID;
   const tenantId = SeedOrganizationId.SUPPLIER_1;
+  const demo = EXPIRY_PROMOTION_DEMO;
   const state = createEngineState(snapshot);
   const warehouse = state.read.get('warehouses', warehouseId);
   if (warehouse?.tenantId !== tenantId) {
@@ -98,29 +101,56 @@ export const seedWarehouseWorkspace = (snapshot: EngineSnapshotValue): EngineSna
       } while (transaction.listBy('stockBalances', 'lookupKey', buildSsccKey(tenantId, sscc)).length > 0);
       return sscc;
     };
-    const requests = transaction.listBy('listings', 'tenantId', tenantId).flatMap((listing, index) => {
+    const requests: PostOpeningStockRequest[] = [];
+    let demoIndex: number | undefined;
+    for (const [index, listing] of transaction.listBy('listings', 'tenantId', tenantId).entries()) {
       const availability = listing.availability.find(entry => entry.warehouseId === warehouseId);
       const product = transaction.get('products', listing.productId);
       const cell = cells[index % cells.length];
       if (availability === undefined || availability.quantity <= 0n || availability.status === AvailabilityStatus.ON_ORDER
         || product?.tenantId !== tenantId || cell === undefined) {
-        return [];
+        continue;
       }
 
       const expiresOn = product.shelfLifeDays > 0 ? addCalendarDays(today, product.shelfLifeDays) : undefined;
       const batchNumber = createOpeningBatchNumber(transaction, tenantId, product.id, product.sku);
-      return allocateLots(availability.quantity, listing.orderStep).map(quantityBase => create(PostOpeningStockRequestSchema, {
-        cellId: cell.id,
-        kind: HandlingUnitKind.PALLET,
-        lines: [{ batchNumber, expiresOn, productId: product.id, quantityBase, status: StockStatus.AVAILABLE }],
-        sourceDocumentNumber: SEED_WMS_STOCK_DOCUMENT_NUMBER,
-        sscc: nextSscc(),
-        warehouseId,
-      }));
-    });
+      for (const [lotIndex, quantityBase] of allocateLots(availability.quantity, listing.orderStep).entries()) {
+        const isExpiryDemoBatch = isNewWorld && lotIndex === 0 && product.id === demo.productId && quantityBase === demo.quantityBase;
+        const lotBatchNumber = isExpiryDemoBatch
+          ? createOpeningBatchNumber(transaction, tenantId, product.id, `${product.sku}-EXP`)
+          : batchNumber;
+        if (isExpiryDemoBatch) {
+          demoIndex = requests.length;
+        }
+        requests.push(create(PostOpeningStockRequestSchema, {
+          cellId: cell.id,
+          kind: HandlingUnitKind.PALLET,
+          lines: [{
+            batchNumber: lotBatchNumber,
+            expiresOn: isExpiryDemoBatch ? addCalendarDays(today, demo.expiresAfterDays) : expiresOn,
+            productId: product.id,
+            quantityBase,
+            status: StockStatus.AVAILABLE,
+          }],
+          sourceDocumentNumber: isExpiryDemoBatch ? demo.documentNumber : SEED_WMS_STOCK_DOCUMENT_NUMBER,
+          sscc: nextSscc(),
+          warehouseId,
+        }));
+      }
+    }
     const plan = planOpeningStock(transaction, errors, tenantId, warehouseId, requests);
     const seedRuntime = { errors, outbox: { add: (): void => undefined }, random };
-    applyOpeningStockPlan(transaction, seedRuntime, { organizationId: tenantId, user: { id: SeedUserId.ADMIN_2 } }, plan);
+    const applyUnits = (units: typeof plan.units, userId: string): void => {
+      applyOpeningStockPlan(transaction, seedRuntime, { organizationId: tenantId, user: { id: userId } }, { ...plan, units });
+    };
+    if (demoIndex === undefined) {
+      applyUnits(plan.units, SeedUserId.ADMIN_2);
+    }
+    else {
+      applyUnits(plan.units.slice(0, demoIndex), SeedUserId.ADMIN_2);
+      applyUnits(plan.units.slice(demoIndex, demoIndex + 1), '');
+      applyUnits(plan.units.slice(demoIndex + 1), SeedUserId.ADMIN_2);
+    }
   }, readLiveMeta);
   const changeSet = outcome.changeSet;
   if (changeSet === undefined) {

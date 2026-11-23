@@ -168,7 +168,11 @@ const loadSeedSnapshot = async (seed: EngineSeedValue | undefined): Promise<Engi
 
 const MIN_MIGRATABLE_SCHEMA_VERSION = 15;
 
-const prepareDemoWarehouse = async (options: CreateEngineOptionsValue, snapshot: EngineSnapshotValue): Promise<EngineSnapshotValue> => {
+const prepareDemoWarehouse = async (
+  options: CreateEngineOptionsValue,
+  snapshot: EngineSnapshotValue,
+  isNewWorld: boolean,
+): Promise<EngineSnapshotValue> => {
   if (options.isDemoWarehouseEnabled !== true) {
     return snapshot;
   }
@@ -181,7 +185,7 @@ const prepareDemoWarehouse = async (options: CreateEngineOptionsValue, snapshot:
   }
 
   const { seedWarehouseWorkspace } = await import('../seed/seedWarehouseWorkspace');
-  return seedWarehouseWorkspace(prepared);
+  return seedWarehouseWorkspace(prepared, isNewWorld);
 };
 
 const selectOutboundWarehouses = async (
@@ -212,7 +216,7 @@ const loadOrSeedSnapshot = async (
     && stored.schemaVersion >= MIN_MIGRATABLE_SCHEMA_VERSION && stored.schemaVersion < ENGINE_SCHEMA_VERSION) {
     try {
       const { migrateStoredSnapshot } = await import('./migrateStoredSnapshot');
-      const snapshot = await prepareDemoWarehouse(options, await migrateStoredSnapshot(stored, options.demoScenario));
+      const snapshot = await prepareDemoWarehouse(options, await migrateStoredSnapshot(stored, options.demoScenario), false);
       await options.storage.replaceAll(snapshot);
 
       return snapshot;
@@ -224,7 +228,7 @@ const loadOrSeedSnapshot = async (
 
   if (isCurrentSnapshot(stored, SEED_VERSION)) {
     try {
-      const prepared = await prepareDemoWarehouse(options, stored);
+      const prepared = await prepareDemoWarehouse(options, stored, false);
       if (prepared !== stored) {
         await options.storage.replaceAll(prepared);
       }
@@ -235,7 +239,7 @@ const loadOrSeedSnapshot = async (
     }
   }
 
-  const seeded = await prepareDemoWarehouse(options, await loadSeed(options.seed));
+  const seeded = await prepareDemoWarehouse(options, await loadSeed(options.seed), true);
   await options.storage.replaceAll(seeded);
 
   return seeded;
@@ -401,6 +405,8 @@ export const createEngineWithTasks = async (
     (await import('../modules/logistics/tripDocumentsService')).createTripDocumentsHandler(runtime, supportAudit));
   const warehouseEquipmentHandler = deferEngineHandler(async () =>
     (await import('../modules/wms/warehouseEquipmentService')).createWarehouseEquipmentHandler(runtime, supportAudit));
+  const warehouseExpiryPromotionHandler = deferEngineHandler(async () =>
+    (await import('../modules/wms/expiryPromotionService')).createWarehouseExpiryPromotionHandler(runtime, supportAudit));
   const warehousePickingHandler = deferEngineHandler(async () =>
     (await import('../modules/wms/warehousePickingService')).createWarehousePickingHandler(runtime, supportAudit));
   const warehouseReceivingHandler = deferEngineHandler(async () =>
@@ -436,6 +442,10 @@ export const createEngineWithTasks = async (
 
     if (pathname.startsWith('/wms.v1.WarehouseEquipmentService/')) {
       return warehouseEquipmentHandler(request);
+    }
+
+    if (pathname.startsWith('/wms.v1.WarehouseExpiryPromotionService/')) {
+      return warehouseExpiryPromotionHandler(request);
     }
 
     if (pathname.startsWith('/wms.v1.WarehousePickingService/')) {
@@ -517,7 +527,7 @@ export const createEngineWithTasks = async (
   const checkpoint = (): Promise<void> => queue.enqueue(runCheckpoint);
 
   const reset = (nextEpoch: string): Promise<void> => queue.enqueue(async () => {
-    const seeded = await prepareDemoWarehouse(options, await loadSeed(options.seed));
+    const seeded = await prepareDemoWarehouse(options, await loadSeed(options.seed), true);
     const outboundWarehouseIds = await selectOutboundWarehouses(options, seeded);
     await storage.replaceAll(seeded);
     state.replaceAll(seeded);

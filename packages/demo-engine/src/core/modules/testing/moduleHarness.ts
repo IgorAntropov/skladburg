@@ -46,6 +46,7 @@ import { getContractRegistry } from '@skladburg/contracts/registry';
 import { ACTING_ORGANIZATION_HEADER } from '@skladburg/contracts/runtime';
 import { SupportAccessService } from '@skladburg/contracts/support/v1/support_access';
 import { SupportTicketService } from '@skladburg/contracts/support/v1/support_ticket';
+import { WarehouseExpiryPromotionService } from '@skladburg/contracts/wms/v1/expiry_promotion';
 import { WarehouseLayoutSessionService } from '@skladburg/contracts/wms/v1/layout_session';
 import { WarehousePickingService } from '@skladburg/contracts/wms/v1/picking';
 import { WarehouseReceivingService } from '@skladburg/contracts/wms/v1/receiving';
@@ -90,6 +91,7 @@ import {
   createSupportAccessService,
   createSupportTicketService,
 } from '../platform/index';
+import { createWarehouseExpiryPromotionService } from '../wms/expiryPromotionService';
 import { createReplenishmentPolicyService } from '../wms/replenishmentPolicyService';
 import { createReplenishmentProposalService } from '../wms/replenishmentProposalService';
 import { createWarehouseEquipmentService } from '../wms/warehouseEquipmentService';
@@ -205,6 +207,7 @@ export const createModuleHarness = (): ModuleHarnessValue => {
     service(WarehouseReceivingLayoutService, createWarehouseReceivingLayoutService(testRuntime.runtime));
     service(WarehouseStaffProfileService, createWarehouseStaffProfileService(testRuntime.runtime));
     service(WarehouseEquipmentService, createWarehouseEquipmentService(testRuntime.runtime));
+    service(WarehouseExpiryPromotionService, createWarehouseExpiryPromotionService(testRuntime.runtime));
     service(WarehouseSensorService, createWarehouseSensorService(testRuntime.runtime));
     service(WarehouseStaffPresenceService, createWarehouseStaffPresenceService(testRuntime.runtime));
     service(WarehousePickingService, createWarehousePickingService(testRuntime.runtime));

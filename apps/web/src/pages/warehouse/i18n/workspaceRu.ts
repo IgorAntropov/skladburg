@@ -52,6 +52,7 @@ export const catalog = {
   'warehouseWork.error.invalidSscc': 'Проверьте контрольную цифру SSCC.',
   'warehouseWork.error.quantityLimit': 'Введите меньшее количество.',
   'warehouseWork.expires': 'Годен до {date}',
+  'warehouseWork.expiryPromotions': 'Сроки партий',
   'warehouseWork.finish': 'Завершить сбор факта',
   'warehouseWork.finishShort': 'Завершить приёмку с недостающими местами?',
   'warehouseWork.formError': 'Не удалось открыть форму приёмки.',

@@ -401,15 +401,16 @@ const WarehouseWorkspaceContent = ({
                 </div>
               </>
             )}
-            <WarehouseQuery empty={t('warehouseWork.emptyStock')} isEmpty={isEmptyList} query={workspace.balances} t={t}>
-              {balances => (
-                <WarehousePanelSlot loader={loadWarehousePanels}>
-                  {({ WarehouseStock }) => (
-                    <WarehouseStock balances={balances} cells={cells} focus={focus} productNames={productNames} t={t} />
-                  )}
-                </WarehousePanelSlot>
+            <WarehousePanelSlot loader={loadWarehousePanels}>
+              {({ WarehouseExpiryPromotionsSlot, WarehouseStock }) => (
+                <>
+                  <WarehouseExpiryPromotionsSlot t={t} warehouse={warehouse} />
+                  <WarehouseQuery empty={t('warehouseWork.emptyStock')} isEmpty={isEmptyList} query={workspace.balances} t={t}>
+                    {balances => <WarehouseStock balances={balances} cells={cells} focus={focus} productNames={productNames} t={t} />}
+                  </WarehouseQuery>
+                </>
               )}
-            </WarehouseQuery>
+            </WarehousePanelSlot>
           </div>
         ),
         id: 'stock',

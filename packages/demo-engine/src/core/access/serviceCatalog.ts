@@ -19,6 +19,7 @@ import { OrganizationShowcaseService } from '@skladburg/contracts/organization/v
 import { PaymentService } from '@skladburg/contracts/payment/v1/payment';
 import { SupportAccessService } from '@skladburg/contracts/support/v1/support_access';
 import { SupportTicketService } from '@skladburg/contracts/support/v1/support_ticket';
+import { WarehouseExpiryPromotionService } from '@skladburg/contracts/wms/v1/expiry_promotion';
 import { WarehouseLayoutSessionService } from '@skladburg/contracts/wms/v1/layout_session';
 import { WarehousePickingService } from '@skladburg/contracts/wms/v1/picking';
 import { WarehouseReceivingService } from '@skladburg/contracts/wms/v1/receiving';
@@ -57,6 +58,7 @@ export const ENGINE_SERVICES: readonly DescService[] = [
   TripDocumentsService,
   UserProfileService,
   WarehouseEquipmentService,
+  WarehouseExpiryPromotionService,
   WarehouseLayoutSessionService,
   WarehousePickingService,
   WarehouseReceivingLayoutService,

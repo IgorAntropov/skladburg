@@ -1,3 +1,4 @@
+export { WarehouseExpiryPromotionsSlot } from './WarehouseExpiryPromotionsSlot';
 export {
   WarehouseAddresses,
   WarehouseMovements,

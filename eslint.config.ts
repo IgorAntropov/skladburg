@@ -98,6 +98,11 @@ const lazyWarehouseReplenishmentProposalFiles = [
   'apps/web/src/pages/warehouse/ui/workspace/WarehouseReplenishmentApproval.tsx',
   'apps/web/src/pages/warehouse/ui/workspace/WarehouseReplenishmentProposal.tsx',
 ];
+const lazyWarehouseExpiryPromotionFiles = [
+  'apps/web/src/pages/warehouse/api/useWarehouseExpiryPromotions.ts',
+  'apps/web/src/pages/warehouse/i18n/expiryPromotionsRu.ts',
+  'apps/web/src/pages/warehouse/ui/workspace/WarehouseExpiryPromotions.tsx',
+];
 const lazyWarehouseYardDispatchFormFiles = [
   'apps/web/src/pages/warehouse/api/useYardDispatchForm.ts',
   'apps/web/src/pages/warehouse/ui/workspace/WarehouseYardDispatchForm.tsx',
@@ -537,6 +542,10 @@ const warehouseSupplyPolicyChunkLazyRestriction: LazyModuleRestrictionValue = {
 const warehouseReplenishmentProposalChunkLazyRestriction: LazyModuleRestrictionValue = {
   moduleLabel: 'the warehouse replenishment proposal chunk',
   regex: '(^|/)(WarehouseReplenishment(?:Approval|Proposal)|use(?:Approve)?ReplenishmentProposal)(\\.[^/]+)?$',
+};
+const warehouseExpiryPromotionChunkLazyRestriction: LazyModuleRestrictionValue = {
+  moduleLabel: 'the warehouse expiry promotion chunk',
+  regex: '(^|/)(WarehouseExpiryPromotions|useWarehouseExpiryPromotions|expiryPromotionsRu)(\\.[^/]+)?$',
 };
 const warehouseYardDispatchChunkLazyRestriction: LazyModuleRestrictionValue = {
   moduleLabel: 'the warehouse yard dispatch chunk',
@@ -1343,6 +1352,7 @@ export default defineConfig(
       ...lazyWarehouseSupplyPolicyFiles,
       ...lazyWarehouseYardDispatchFiles,
       ...lazyWarehouseReplenishmentProposalFiles,
+      ...lazyWarehouseExpiryPromotionFiles,
     ],
     rules: createLazyModuleRules(
       [
@@ -1353,6 +1363,7 @@ export default defineConfig(
         warehouseSupplyPolicyChunkLazyRestriction,
         warehouseYardDispatchChunkLazyRestriction,
         warehouseReplenishmentProposalChunkLazyRestriction,
+        warehouseExpiryPromotionChunkLazyRestriction,
       ],
       sourceBoundaryImportRestrictions,
     ),
@@ -1368,6 +1379,7 @@ export default defineConfig(
         warehouseSupplyPolicyChunkLazyRestriction,
         warehouseYardDispatchChunkLazyRestriction,
         warehouseReplenishmentProposalChunkLazyRestriction,
+        warehouseExpiryPromotionChunkLazyRestriction,
       ],
       sourceBoundaryImportRestrictions,
     ),
@@ -1383,6 +1395,7 @@ export default defineConfig(
         warehouseSupplyPolicyChunkLazyRestriction,
         warehouseYardDispatchChunkLazyRestriction,
         warehouseReplenishmentProposalChunkLazyRestriction,
+        warehouseExpiryPromotionChunkLazyRestriction,
       ],
       sourceBoundaryImportRestrictions,
     ),
@@ -1398,6 +1411,7 @@ export default defineConfig(
         warehouseSupplyPolicyChunkLazyRestriction,
         warehouseYardDispatchChunkLazyRestriction,
         warehouseReplenishmentProposalChunkLazyRestriction,
+        warehouseExpiryPromotionChunkLazyRestriction,
       ],
       sourceBoundaryImportRestrictions,
     ),
@@ -1413,6 +1427,7 @@ export default defineConfig(
         warehouseSupplyPolicyChunkLazyRestriction,
         warehouseYardDispatchChunkLazyRestriction,
         warehouseReplenishmentProposalChunkLazyRestriction,
+        warehouseExpiryPromotionChunkLazyRestriction,
       ],
       sourceBoundaryImportRestrictions,
     ),
@@ -1428,6 +1443,7 @@ export default defineConfig(
         warehouseYardPolicyChunkLazyRestriction,
         warehouseYardDispatchChunkLazyRestriction,
         warehouseReplenishmentProposalChunkLazyRestriction,
+        warehouseExpiryPromotionChunkLazyRestriction,
       ],
       sourceBoundaryImportRestrictions.filter(restriction => restriction !== moneySegmentImportRestriction),
     ),
@@ -1443,6 +1459,23 @@ export default defineConfig(
         warehouseYardPolicyChunkLazyRestriction,
         warehouseSupplyPolicyChunkLazyRestriction,
         warehouseYardDispatchChunkLazyRestriction,
+        warehouseExpiryPromotionChunkLazyRestriction,
+      ],
+      sourceBoundaryImportRestrictions.filter(restriction => restriction !== moneySegmentImportRestriction),
+    ),
+  },
+  {
+    files: lazyWarehouseExpiryPromotionFiles,
+    ignores: webTestFiles,
+    rules: createLazyModuleRules(
+      [
+        warehouseReceiveFormChunkLazyRestriction,
+        warehouseInitializeFormChunkLazyRestriction,
+        warehouseReceivingLayoutFormChunkLazyRestriction,
+        warehouseYardPolicyChunkLazyRestriction,
+        warehouseSupplyPolicyChunkLazyRestriction,
+        warehouseYardDispatchChunkLazyRestriction,
+        warehouseReplenishmentProposalChunkLazyRestriction,
       ],
       sourceBoundaryImportRestrictions.filter(restriction => restriction !== moneySegmentImportRestriction),
     ),
@@ -1458,6 +1491,7 @@ export default defineConfig(
         warehouseYardPolicyChunkLazyRestriction,
         warehouseSupplyPolicyChunkLazyRestriction,
         warehouseReplenishmentProposalChunkLazyRestriction,
+        warehouseExpiryPromotionChunkLazyRestriction,
       ],
       sourceBoundaryImportRestrictions,
     ),

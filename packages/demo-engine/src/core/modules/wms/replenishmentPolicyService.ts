@@ -6,20 +6,19 @@ import type {
 import {
   create,
   equals,
-  toBinary,
 } from '@bufbuild/protobuf';
 import { EntityKind } from '@skladburg/contracts/common/v1/entity';
 import { ProfileKind } from '@skladburg/contracts/organization/v1/organization';
-import { organizationChannel } from '@skladburg/contracts/runtime';
 import {
   GetReplenishmentPolicyResponseSchema,
+  ReplenishmentAutoApprovalStatus,
   ReplenishmentPolicySchema,
   ReplenishmentPolicyService,
   type ReplenishmentPolicySettings,
   ReplenishmentPolicySettingsSchema,
   SaveReplenishmentPolicyResponseSchema,
+  SetReplenishmentAutoApprovalResponseSchema,
 } from '@skladburg/contracts/wms/v1/replenishment_policy';
-import { ReplenishmentPolicyChangedSchema } from '@skladburg/contracts/wms/v1/replenishment_policy_events';
 
 import type {
   IDomainErrors,
@@ -35,12 +34,21 @@ import {
   createServiceRouter,
 } from '../../router/engineRouter';
 import { SUPPORTED_CURRENCY_CODE } from '../catalog/catalogRules';
-import { authorizeReplenishmentPair } from './replenishmentAccess';
+import {
+  authorizeReplenishmentPair,
+  enforceReplenishmentSendPermissions,
+} from './replenishmentAccess';
+import {
+  projectReplenishmentPolicy,
+  readReplenishmentAutoApproval,
+} from './replenishmentAutoApprovalRecords';
 import {
   MAX_POLICY_VERSION,
+  publishReplenishmentPolicyChanged,
   readReplenishmentCounterparty,
   readReplenishmentPolicy,
   replenishmentPolicyRecordId,
+  writeReplenishmentPolicy,
 } from './replenishmentPolicyRecords';
 
 const validateSettings = (
@@ -86,7 +94,10 @@ export const createReplenishmentPolicyService = (runtime: IModuleRuntime): Servi
       const caller = guard.guardPermissionCall(read, method.getReplenishmentPolicy, request, context.requestHeader);
       const { product, warehouse } = authorizeReplenishmentPair(read, errors, caller, 'auto_order_view', request);
       const key = { organizationId: caller.organizationId, productId: product.id, warehouseId: warehouse.id };
-      return create(GetReplenishmentPolicyResponseSchema, { policy: readReplenishmentPolicy(read, errors, key) });
+      const policy = readReplenishmentPolicy(read, errors, key);
+      return create(GetReplenishmentPolicyResponseSchema, {
+        policy: policy === undefined ? undefined : projectReplenishmentPolicy(read, errors, policy),
+      });
     },
     saveReplenishmentPolicy: (request, context) => command((transaction) => {
       const caller = guard.guardPermissionCall(transaction, method.saveReplenishmentPolicy, request, context.requestHeader);
@@ -105,26 +116,68 @@ export const createReplenishmentPolicyService = (runtime: IModuleRuntime): Servi
           }
           validateSettings(transaction, errors, key.organizationId, settings);
           if (current?.settings !== undefined && equals(ReplenishmentPolicySettingsSchema, current.settings, settings)) {
-            return create(SaveReplenishmentPolicyResponseSchema, { policy: current });
+            return create(SaveReplenishmentPolicyResponseSchema, { policy: projectReplenishmentPolicy(transaction, errors, current) });
           }
           if (version >= MAX_POLICY_VERSION) {
             throw errors.unavailable();
           }
           const policy = create(ReplenishmentPolicySchema, { ...key, settings, version: version + 1n });
-          transaction.put('replenishmentPolicies', {
-            bytes: toBinary(ReplenishmentPolicySchema, policy),
-            id: replenishmentPolicyRecordId(key),
-            lookupKey: key.organizationId,
-            scopeId: key.warehouseId,
-          });
-          outbox.add(transaction, organizationChannel(key.organizationId), {
-            case: 'replenishmentPolicyChanged',
-            value: create(ReplenishmentPolicyChangedSchema, { organizationId: key.organizationId }),
-          });
-          return create(SaveReplenishmentPolicyResponseSchema, { policy });
+          writeReplenishmentPolicy(transaction, policy);
+          publishReplenishmentPolicyChanged(transaction, outbox, key.organizationId);
+          return create(SaveReplenishmentPolicyResponseSchema, { policy: projectReplenishmentPolicy(transaction, errors, policy) });
         },
         idempotencyKey: request.idempotencyKey,
         method: method.saveReplenishmentPolicy,
+        request,
+        scope: key.organizationId,
+      });
+    }),
+    setReplenishmentAutoApproval: (request, context) => command((transaction) => {
+      const caller = guard.guardPermissionCall(transaction, method.setReplenishmentAutoApproval, request, context.requestHeader);
+      const { product, warehouse } = authorizeReplenishmentPair(transaction, errors, caller, 'auto_order_manage', request);
+      if (caller.admission.kind !== 'membership' || request.isEnabled === undefined) {
+        throw errors.internal();
+      }
+      const { membership } = caller.admission;
+      const { isEnabled } = request;
+      if (isEnabled) {
+        enforceReplenishmentSendPermissions(errors, caller, warehouse.id);
+      }
+      const key = { organizationId: caller.organizationId, productId: product.id, warehouseId: warehouse.id };
+      return idempotency.run(transaction, {
+        handler: () => {
+          const policy = readReplenishmentPolicy(transaction, errors, key);
+          if (policy === undefined || request.expectedVersion !== policy.version) {
+            throw errors.versionConflict(EntityKind.WAREHOUSE, Number(policy?.version ?? 0n));
+          }
+          if (isEnabled && (policy.settings?.autoApprovalLimit?.amountMinor ?? 0n) <= 0n) {
+            throw errors.validationFailed([{ fieldPath: 'is_enabled', ruleId: 'replenishment.auto_approval_requires_limit' }]);
+          }
+          const { autoApprovalStatus } = readReplenishmentAutoApproval(transaction, errors, policy);
+          const target = isEnabled ? ReplenishmentAutoApprovalStatus.ENABLED : ReplenishmentAutoApprovalStatus.OFF;
+          if (autoApprovalStatus === target) {
+            return create(SetReplenishmentAutoApprovalResponseSchema, { policy: projectReplenishmentPolicy(transaction, errors, policy) });
+          }
+          if (policy.version >= MAX_POLICY_VERSION) {
+            throw errors.unavailable();
+          }
+          const version = policy.version + 1n;
+          const id = replenishmentPolicyRecordId(key);
+          if (isEnabled) {
+            transaction.put('replenishmentAutoApprovals', {
+              enabledAtMs: transaction.worldTimeMs, id, isAccessRevoked: false, membershipId: membership.id, policyVersion: version,
+            });
+          }
+          else {
+            transaction.delete('replenishmentAutoApprovals', id);
+          }
+          const updated = { ...policy, version };
+          writeReplenishmentPolicy(transaction, updated);
+          publishReplenishmentPolicyChanged(transaction, outbox, key.organizationId);
+          return create(SetReplenishmentAutoApprovalResponseSchema, { policy: projectReplenishmentPolicy(transaction, errors, updated) });
+        },
+        idempotencyKey: request.idempotencyKey,
+        method: method.setReplenishmentAutoApproval,
         request,
         scope: key.organizationId,
       });

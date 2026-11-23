@@ -13,6 +13,7 @@ import type { IModuleRuntime } from '../moduleRuntime';
 import { resolveEffectivePermissions } from '../../access/index';
 import { compareIds } from '../../state/index';
 import { readLatestReplenishmentReceipt } from '../wms/replenishmentApprovalRecords';
+import { readReplenishmentPolicyKey } from '../wms/replenishmentPolicyRecords';
 import { projectReplenishmentProposal } from '../wms/replenishmentProposal';
 import { canViewReplenishmentNotice } from './notificationRecords';
 
@@ -25,13 +26,13 @@ export const syncReplenishmentProposalNotifications = (
 ): void => {
   const snapshotRuntime = { ...runtime, getWorldTimeMs: (): number => transaction.worldTimeMs, read: transaction };
 
-  for (const { id, lookupKey: organizationId, scopeId: warehouseId } of policies) {
-    const [policyOrganizationId, policyWarehouseId, productId, extra] = id.split('/');
+  for (const record of policies) {
+    const { id } = record;
+    const pair = readReplenishmentPolicyKey(record);
     const episode = transaction.get('replenishmentNotificationEpisodes', id);
-    const warehouse = transaction.get('warehouses', warehouseId);
-    const product = productId === undefined ? undefined : transaction.get('products', productId);
-    const isOwnPair = policyOrganizationId === organizationId && policyWarehouseId === warehouseId && extra === undefined
-      && warehouse?.tenantId === organizationId && product?.tenantId === organizationId;
+    const warehouse = pair === undefined ? undefined : transaction.get('warehouses', pair.warehouseId);
+    const product = pair === undefined ? undefined : transaction.get('products', pair.productId);
+    const isOwnPair = pair !== undefined && warehouse?.tenantId === pair.organizationId && product?.tenantId === pair.organizationId;
     if (!isOwnPair || projectReplenishmentProposal(snapshotRuntime, warehouse, product).state !== ReplenishmentProposalState.READY) {
       if (episode !== undefined) {
         transaction.delete('replenishmentNotificationEpisodes', id);
@@ -39,7 +40,7 @@ export const syncReplenishmentProposalNotifications = (
       continue;
     }
 
-    const pair = { organizationId, productId: product.id, warehouseId };
+    const { organizationId, warehouseId } = pair;
     const approvalDealId = readLatestReplenishmentReceipt(transaction, runtime.errors, pair)?.dealId ?? '';
     const notified = new Set(episode?.approvalDealId === approvalDealId ? episode.notifiedUserIds : []);
     const recipients = transaction.listBy('memberships', 'organizationId', organizationId).flatMap(membership =>
@@ -73,6 +74,14 @@ export const syncNextReplenishmentProposalBatch = async (
   const size = Math.min(policies.length, MAX_POLICIES_PER_RUN);
   const to = from + size;
   const batch = [...policies.slice(from, to), ...policies.slice(0, Math.max(0, to - policies.length))];
+  for (const record of batch) {
+    const delegation = runtime.read.get('replenishmentAutoApprovals', record.id);
+    const key = readReplenishmentPolicyKey(record);
+    if (delegation !== undefined && !delegation.isAccessRevoked && key !== undefined) {
+      const { runReplenishmentAutoApproval } = await import('../wms/replenishmentAutoApproval');
+      await runReplenishmentAutoApproval(runtime, key);
+    }
+  }
   await runtime.command((transaction) => {
     syncReplenishmentProposalNotifications(runtime, transaction, batch);
   });

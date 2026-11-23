@@ -2,6 +2,7 @@ import type { GetReplenishmentProposalResponse } from '@skladburg/contracts/wms/
 import type { UseQueryResult } from '@tanstack/react-query';
 
 import { timestampMs } from '@bufbuild/protobuf/wkt';
+import { PermissionCode } from '@skladburg/contracts/access/v1/permission';
 import {
   inventoryChannel,
   marketChannel,
@@ -13,6 +14,7 @@ import {
   useQuery,
 } from '@tanstack/react-query';
 
+import { useCan } from '@/entities/session';
 import {
   useActingContext,
   useApiClient,
@@ -37,6 +39,7 @@ export const useReplenishmentProposal = (warehouseId: string, productId: string)
   const api = useApiClient();
   const { organizationId, userId } = useActingContext();
   const canRead = useCanViewReplenishmentProposal(warehouseId) && organizationId !== undefined;
+  const canViewDeals = useCan(PermissionCode.DEAL_VIEW, { kind: 'organization' });
   const { data: clock } = useQuery({ ...createWorldClockQueryOptions(api), enabled: canRead });
   const query = useQuery({
     gcTime: 0,
@@ -50,7 +53,7 @@ export const useReplenishmentProposal = (warehouseId: string, productId: string)
       ? ({ signal }) => api.service(ReplenishmentProposalService).getReplenishmentProposal({ productId, warehouseId }, { signal })
       : skipToken,
     queryKey: canRead
-      ? [...warehouseWorkspaceKey({ organizationId, userId, warehouseId }), 'replenishment-proposal', productId]
+      ? [...warehouseWorkspaceKey({ organizationId, userId, warehouseId }), 'replenishment-proposal', productId, canViewDeals]
       : ['replenishment-proposal-disabled'],
     refetchInterval: ({ state }) => {
       const proposal = state.data?.proposal;

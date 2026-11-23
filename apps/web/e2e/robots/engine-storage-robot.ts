@@ -6,6 +6,7 @@ const STORES_ADDED_AFTER_V13 = [
   'carrierLanes',
   'drivers',
   'replenishmentApprovalReceipts',
+  'replenishmentAutoApprovals',
   'replenishmentNotificationEpisodes',
   'replenishmentPolicies',
   'stockBalances',

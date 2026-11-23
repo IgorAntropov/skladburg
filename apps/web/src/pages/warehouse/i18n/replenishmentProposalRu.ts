@@ -8,6 +8,7 @@ export const replenishmentProposalMessages = {
   'proposal.approve': 'Подтвердить и отправить',
   'proposal.approving': 'Отправляем заказ…',
   'proposal.arrival': 'Ожидаемая доставка',
+  'proposal.autoApproved': 'Заказ подтверждён и отправлен автоматически.',
   'proposal.available': 'Доступный остаток',
   'proposal.budget': 'Бюджет заказа',
   'proposal.budgetExceeded': 'Предложение превышает бюджет заказа.',

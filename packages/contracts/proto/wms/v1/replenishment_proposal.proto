@@ -41,6 +41,12 @@ enum ReplenishmentProposalWarning {
   REPLENISHMENT_PROPOSAL_WARNING_ORDER_STEP = 4;
 }
 
+enum ReplenishmentApprovalMode {
+  REPLENISHMENT_APPROVAL_MODE_UNSPECIFIED = 0;
+  REPLENISHMENT_APPROVAL_MODE_MANUAL = 1;
+  REPLENISHMENT_APPROVAL_MODE_AUTOMATIC = 2;
+}
+
 message ReplenishmentProposalOffer {
   string listing_id = 1;
   string supplier_organization_id = 2;
@@ -80,6 +86,7 @@ message ReplenishmentProposal {
   string time_zone = 21;
   google.protobuf.Timestamp next_refresh_at = 22;
   optional string active_deal_id = 23;
+  ReplenishmentApprovalMode approval_mode = 24;
 }
 
 message GetReplenishmentProposalRequest {

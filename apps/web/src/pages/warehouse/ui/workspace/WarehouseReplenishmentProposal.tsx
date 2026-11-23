@@ -9,6 +9,7 @@ import type {
 import { PermissionCode } from '@skladburg/contracts/access/v1/permission';
 import { DeliveryMethod } from '@skladburg/contracts/catalog/v1/showcase';
 import {
+  ReplenishmentApprovalMode,
   ReplenishmentProposalState,
   ReplenishmentProposalWarning,
   ReplenishmentSupplierSource,
@@ -46,6 +47,7 @@ type MessageKeyValue = Exclude<Parameters<ReplenishmentProposalTranslate>[0],
 
 interface ProposalDetailsProps {
   action: ReactNode;
+  isAutoApproved: boolean;
   proposal: ReplenishmentProposal;
   state: ReplenishmentProposalState;
   t: ReplenishmentProposalTranslate;
@@ -137,7 +139,7 @@ const ProposalRows = ({ isEmphasized = false, rows, t }: ProposalRowsProps): Rea
   </dl>
 );
 
-const ProposalDetails = ({ action, proposal, state, t, warehouseText }: ProposalDetailsProps): ReactElement => {
+const ProposalDetails = ({ action, isAutoApproved, proposal, state, t, warehouseText }: ProposalDetailsProps): ReactElement => {
   const { createSectionTranslator, formatCalendarDate, locale } = useI18n();
   const text = createSectionTranslator(warehouseStockForecastMessages);
   const { offer, orderQuantityBase } = proposal;
@@ -184,7 +186,9 @@ const ProposalDetails = ({ action, proposal, state, t, warehouseText }: Proposal
   ];
   return (
     <div className="flex min-w-0 flex-col gap-3">
-      <p className="font-medium" role="status">{t(stateText.label)}</p>
+      <p className="font-medium" data-testid={isAutoApproved ? 'warehouse-replenishment-proposal-auto-approved' : undefined} role="status">
+        {t(isAutoApproved ? 'proposal.autoApproved' : stateText.label)}
+      </p>
       {orderRows.some(row => row.value !== undefined) && <ProposalRows isEmphasized rows={orderRows} t={t} />}
       {warnings.length > 0 && (
         <ul className="list-disc space-y-1 ps-5 text-sm text-on-panel-muted">
@@ -256,6 +260,8 @@ export const WarehouseReplenishmentProposal = ({
     headingRef.current?.focus({ preventScroll: true });
   }, []);
 
+  const isAutoApproved = canViewDeal && proposal?.activeDealId !== undefined
+    && proposal.approvalMode === ReplenishmentApprovalMode.AUTOMATIC;
   const action = (
     <>
       {hasTermsChanged && dealId === undefined && <p role="status">{t('proposal.termsChanged')}</p>}
@@ -316,7 +322,16 @@ export const WarehouseReplenishmentProposal = ({
             >
               {({ proposal: result }) => result === undefined
                 ? null
-                : <ProposalDetails action={action} proposal={result} state={state ?? result.state} t={t} warehouseText={warehouseText} />}
+                : (
+                    <ProposalDetails
+                      action={action}
+                      isAutoApproved={isAutoApproved}
+                      proposal={result}
+                      state={state ?? result.state}
+                      t={t}
+                      warehouseText={warehouseText}
+                    />
+                  )}
             </WidgetStates>
           )}
     </section>

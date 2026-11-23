@@ -11,12 +11,14 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 
+import type { CommandValue } from '@/shared/api';
 import type { CommandFormValue } from '@/shared/lib/form';
 
 import {
   createOrganizationQueryMeta,
   useActingContext,
   useApiClient,
+  useCommand,
 } from '@/shared/api';
 import { useCommandForm } from '@/shared/lib/form';
 
@@ -66,7 +68,7 @@ export const useReplenishmentPolicy = (scope: ReplenishmentPolicyScopeValue): Us
 
   return useQuery({
     gcTime: 0,
-    meta: createOrganizationQueryMeta(canRead ? organizationId : undefined, ['replenishmentPolicyChanged']),
+    meta: createOrganizationQueryMeta(canRead ? organizationId : undefined, ['replenishmentPolicyChanged', 'dealChanged']),
     queryFn: canRead
       ? async ({ signal }) => {
         const response = await client.service(ReplenishmentPolicyService).getReplenishmentPolicy(scope, { signal });
@@ -81,6 +83,46 @@ export const useReplenishmentPolicy = (scope: ReplenishmentPolicyScopeValue): Us
   });
 };
 
+const useConfirmPolicy = (scope: ReplenishmentPolicyScopeValue): ((policy: ReplenishmentPolicy) => void) => {
+  const queryClient = useQueryClient();
+  const { organizationId, userId } = useActingContext();
+  const queryKey = policyKey({ ...scope, organizationId, userId }, scope.productId);
+  return (policy) => {
+    if (!matchesScope(policy, scope, organizationId)) {
+      return;
+    }
+    queryClient.setQueryData<GetReplenishmentPolicyResponse>(queryKey, (current) => {
+      if (current === undefined || (current.policy?.version ?? 0n) >= policy.version) {
+        return current;
+      }
+      return { ...current, policy };
+    });
+    void queryClient.invalidateQueries({ exact: true, queryKey });
+  };
+};
+
+export const useSetReplenishmentAutoApproval = (
+  scope: ReplenishmentPolicyScopeValue, expectedVersion: bigint, isEnabled: boolean,
+): CommandValue => {
+  const api = useApiClient();
+  const { organizationId } = useActingContext();
+  const attempt = useWarehouseCommandAttempt<ReplenishmentPolicy>();
+  const confirmPolicy = useConfirmPolicy(scope);
+  return useCommand({
+    execute: idempotencyKey => attempt(idempotencyKey, async () => {
+      const { policy } = await api.service(ReplenishmentPolicyService).setReplenishmentAutoApproval({
+        ...scope, expectedVersion, idempotencyKey, isEnabled,
+      });
+      if (policy === undefined || !matchesScope(policy, scope, organizationId)) {
+        throw new Error('The updated replenishment policy does not match the current warehouse and product');
+      }
+      return policy;
+    }),
+    method: ReplenishmentPolicyService.method.setReplenishmentAutoApproval,
+    onSuccess: confirmPolicy,
+  });
+};
+
 export const useReplenishmentPolicyForm = (
   scope: ReplenishmentPolicyScopeValue,
   initialPolicy: ReplenishmentPolicy | undefined,
@@ -89,10 +131,9 @@ export const useReplenishmentPolicyForm = (
   t: ReplenishmentPolicyTranslate,
 ): CommandFormValue<ReplenishmentPolicyDraftValue> => {
   const client = useApiClient();
-  const queryClient = useQueryClient();
-  const { organizationId, userId } = useActingContext();
+  const { organizationId } = useActingContext();
   const attempt = useWarehouseCommandAttempt<ReplenishmentPolicy>();
-  const queryKey = policyKey({ ...scope, organizationId, userId }, scope.productId);
+  const confirmPolicy = useConfirmPolicy(scope);
 
   return useCommandForm<ReplenishmentPolicyDraftValue, ReplenishmentPolicy, ReplenishmentPolicyFieldsValue>({
     defaultValues: toReplenishmentPolicyDraft(initialPolicy?.settings),
@@ -108,13 +149,7 @@ export const useReplenishmentPolicyForm = (
     mapViolationPath: mapReplenishmentPolicyViolation,
     method: ReplenishmentPolicyService.method.saveReplenishmentPolicy,
     onSuccess: (policy) => {
-      queryClient.setQueryData<GetReplenishmentPolicyResponse>(queryKey, (current) => {
-        if (current === undefined || (current.policy?.version ?? 0n) > policy.version) {
-          return current;
-        }
-        return { ...current, policy };
-      });
-      void queryClient.invalidateQueries({ exact: true, queryKey });
+      confirmPolicy(policy);
       onSave();
     },
     rules: REPLENISHMENT_POLICY_RULES,

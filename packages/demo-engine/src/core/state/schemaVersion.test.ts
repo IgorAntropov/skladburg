@@ -954,6 +954,10 @@ const REPLENISHMENT_POLICY_SHAPE_FINGERPRINT = [
   'collection.replenishmentPolicies:{bytes:bytes,id:string,lookupKey:string,scopeId:string}',
 ].sort();
 
+const MANUAL_RECEIPT_FIELDS = 'dealId:string,goodsMinor:bigint,id:string,pairKey:string,sequence:number,totalMinor:bigint';
+const REPLENISHMENT_NOTIFICATION_SHAPE
+  = 'collection.replenishmentNotificationEpisodes:{approvalDealId:string,id:string,notifiedUserIds:{0:string}}';
+
 const SHAPE_FINGERPRINTS = {
   ...PRE_SETTLEMENT_SHAPE_FINGERPRINTS,
   24: PRE_SETTLEMENT_SHAPE_FINGERPRINTS[23] ?? [],
@@ -970,8 +974,14 @@ const SHAPE_FINGERPRINTS = {
   32: REPLENISHMENT_POLICY_SHAPE_FINGERPRINT,
   33: [
     ...REPLENISHMENT_POLICY_SHAPE_FINGERPRINT,
-    'collection.replenishmentApprovalReceipts:{dealId:string,goodsMinor:bigint,id:string,pairKey:string,sequence:number,totalMinor:bigint}',
-    'collection.replenishmentNotificationEpisodes:{approvalDealId:string,id:string,notifiedUserIds:{0:string}}',
+    `collection.replenishmentApprovalReceipts:{${MANUAL_RECEIPT_FIELDS}}`,
+    REPLENISHMENT_NOTIFICATION_SHAPE,
+  ].sort(),
+  34: [
+    ...REPLENISHMENT_POLICY_SHAPE_FINGERPRINT,
+    `collection.replenishmentApprovalReceipts:{autoApprovalPolicyVersion:bigint,${MANUAL_RECEIPT_FIELDS}}|{${MANUAL_RECEIPT_FIELDS}}`,
+    'collection.replenishmentAutoApprovals:{enabledAtMs:number,id:string,isAccessRevoked:boolean,membershipId:string,policyVersion:bigint}',
+    REPLENISHMENT_NOTIFICATION_SHAPE,
   ].sort(),
 } as Readonly<Record<number, readonly string[]>>;
 
@@ -1086,8 +1096,13 @@ const populatedTask: SchedulerTaskValue = {
     transaction.put('transportRequests', create(TransportRequestRecordSchema, { dealId: 'fingerprint-deal', id: 'fingerprint-request' }));
     transaction.put('trips', create(TripRecordSchema, { dealId: 'fingerprint-deal', id: 'fingerprint-request' }));
     const stockRecord = { bytes: Uint8Array.of(), id: 'fingerprint-stock', lookupKey: 'lookup', scopeId: 'scope' };
-    transaction.put('replenishmentApprovalReceipts', {
+    const receipt = {
       dealId: 'fingerprint-deal', goodsMinor: 100n, id: 'fingerprint-receipt', pairKey: 'pair', sequence: 1, totalMinor: 200n,
+    };
+    transaction.put('replenishmentApprovalReceipts', receipt);
+    transaction.put('replenishmentApprovalReceipts', { ...receipt, autoApprovalPolicyVersion: 2n, id: 'automated', sequence: 2 });
+    transaction.put('replenishmentAutoApprovals', {
+      enabledAtMs: transaction.worldTimeMs, id: 'pair', isAccessRevoked: false, membershipId: 'buyer', policyVersion: 2n,
     });
     transaction.put('replenishmentNotificationEpisodes', { approvalDealId: '', id: 'pair', notifiedUserIds: ['buyer'] });
     transaction.put('replenishmentPolicies', stockRecord);
@@ -1188,9 +1203,10 @@ describe('schema version of a snapshot', () => {
     expect(isCurrentSnapshot({ ...empty, schemaVersion: 1 }, empty.meta.seedVersion)).toBe(false);
   });
 
-  it('is version 33 with empty replenishment approvals and notification episodes', () => {
-    expect(ENGINE_SCHEMA_VERSION).toBe(33);
+  it('is version 34 with an empty auto approval collection', () => {
+    expect(ENGINE_SCHEMA_VERSION).toBe(34);
     expect(createSeedSnapshot().collections.replenishmentApprovalReceipts.size).toBe(0);
+    expect(createSeedSnapshot().collections.replenishmentAutoApprovals.size).toBe(0);
     expect(createSeedSnapshot().collections.replenishmentNotificationEpisodes.size).toBe(0);
     expect(createSeedSnapshot().collections.replenishmentPolicies.size).toBe(0);
     expect(createSeedSnapshot().collections.warehouseSensorAlerts.size).toBe(0);

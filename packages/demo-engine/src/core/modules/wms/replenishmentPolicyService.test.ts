@@ -29,7 +29,11 @@ import {
   SupportAccessSection,
   SupportAccessStatus,
 } from '@skladburg/contracts/support/v1/support_access';
-import { ReplenishmentPolicyService } from '@skladburg/contracts/wms/v1/replenishment_policy';
+import {
+  ReplenishmentAutoApprovalReason,
+  ReplenishmentAutoApprovalStatus,
+  ReplenishmentPolicyService,
+} from '@skladburg/contracts/wms/v1/replenishment_policy';
 import {
   expect,
   it,
@@ -51,6 +55,7 @@ import {
 import { WAREHOUSE_STOCK_FORECAST_DEMO } from '../../seed/warehouseStockForecastDemo';
 import { createTestSupportAccessSession } from '../../state/testRecords';
 import { nextUuid } from '../catalog/testing/catalogFixtures';
+import { rub } from '../deals/dealRules';
 import {
   addTestMember,
   callAs,
@@ -81,6 +86,51 @@ const saveRequest = (expectedVersion: bigint, targetStockDays: number): Omit<Sav
   expectedVersion,
   idempotencyKey: nextUuid(),
   settings: { ...SETTINGS, targetStockDays },
+});
+
+it('leaves a saved limit manual, enables by policy CAS and requires renewed consent only after a real edit', async () => {
+  const { client } = await createPolicyHarness();
+  const settings = { ...SETTINGS, autoApprovalLimit: rub(5_796_000n) };
+  const original = await client.saveReplenishmentPolicy({ ...saveRequest(0n, 6), settings }, DIRECTOR);
+  expect(original.policy).toMatchObject({ autoApprovalStatus: ReplenishmentAutoApprovalStatus.OFF, version: 1n });
+  const enable = { ...PAIR, expectedVersion: 1n, idempotencyKey: nextUuid(), isEnabled: true };
+  const enabled = await client.setReplenishmentAutoApproval(enable, DIRECTOR);
+  expect(enabled.policy).toMatchObject({ autoApprovalStatus: ReplenishmentAutoApprovalStatus.ENABLED, version: 2n });
+  expect(await client.setReplenishmentAutoApproval(enable, DIRECTOR)).toEqual(enabled);
+  const keepEnabled = { ...enable, expectedVersion: 2n, idempotencyKey: nextUuid() };
+  expect(await client.setReplenishmentAutoApproval(keepEnabled, DIRECTOR)).toEqual(enabled);
+  expect((await client.saveReplenishmentPolicy({ ...saveRequest(2n, 6), settings }, DIRECTOR)).policy).toEqual(enabled.policy);
+  const stale = await captureError(client.saveReplenishmentPolicy({ ...saveRequest(1n, 7), settings }, DIRECTOR));
+  expect(readErrorDetail(stale).code).toBe(ErrorCode.VERSION_CONFLICT);
+  const changed = await client.saveReplenishmentPolicy({ ...saveRequest(2n, 7), settings: { ...settings, targetStockDays: 7 } }, DIRECTOR);
+  expect(changed.policy).toMatchObject({ autoApprovalReason: ReplenishmentAutoApprovalReason.POLICY_CHANGED,
+    autoApprovalStatus: ReplenishmentAutoApprovalStatus.REQUIRES_REAUTHORIZATION, version: 3n });
+});
+
+it('requires a positive ceiling and shipping authority to enable, while a warehouse manager can disable', async () => {
+  const harness = await createPolicyHarness();
+  const { client } = harness;
+  const managerId = await addTestMember(harness, { organizationId: tenantId, permissions: ['auto_order_manage', 'warehouse_view'],
+    warehouseIds: [] });
+  const manager = callAs(managerId, tenantId);
+  const enableRequest = { ...PAIR, expectedVersion: 1n, idempotencyKey: nextUuid(), isEnabled: true };
+  for (const [version, limit] of [[0n, undefined], [1n, rub(0n)]] as const) {
+    await client.saveReplenishmentPolicy({ ...saveRequest(version, 6), settings: { ...SETTINGS, autoApprovalLimit: limit } }, DIRECTOR);
+    const failure = await captureError(client.setReplenishmentAutoApproval({ ...enableRequest, expectedVersion: version + 1n }, DIRECTOR));
+    expect(readErrorDetail(failure)).toMatchObject({ code: ErrorCode.VALIDATION_FAILED, params: { case: 'validationFailed', value: {
+      violations: [{ fieldPath: 'is_enabled', ruleId: 'replenishment.auto_approval_requires_limit' }],
+    } } });
+  }
+  await client.saveReplenishmentPolicy({ ...saveRequest(2n, 6), settings: { ...SETTINGS, autoApprovalLimit: rub(1n) } }, DIRECTOR);
+  const enabled = { ...enableRequest, expectedVersion: 3n };
+  const denied = await captureError(client.setReplenishmentAutoApproval(enabled, manager));
+  expect(readErrorDetail(denied)).toMatchObject({ code: ErrorCode.PERMISSION_DENIED,
+    params: { case: 'permissionDenied', value: { permission: 'auto_order_approve' } } });
+  await client.setReplenishmentAutoApproval(enabled, DIRECTOR);
+  const disableRequest = { ...enabled, expectedVersion: 4n, idempotencyKey: nextUuid(), isEnabled: false };
+  const disabled = await client.setReplenishmentAutoApproval(disableRequest, manager);
+  expect(disabled.policy).toMatchObject({ autoApprovalStatus: ReplenishmentAutoApprovalStatus.OFF, version: 5n });
+  expect(harness.runtime.read.list('replenishmentAutoApprovals')).toEqual([]);
 });
 
 it('creates one policy, returns the original idempotent result and publishes only the organization', async () => {
@@ -130,6 +180,24 @@ it('serializes simultaneous creates and edits against the expected version', asy
     }]);
   }
   expect(events).toHaveLength(2);
+});
+
+it('serializes toggles against settings edits with the same policy version', async () => {
+  const engine = await createEngine({ epoch: 'auto-consent-race', isDemoWarehouseEnabled: true, realTime: createFakeRealTime(),
+    storage: createSpyStorage() });
+  const client = createClient(ReplenishmentPolicyService, createEngineTransport(engine, true));
+  const settings = { ...SETTINGS, autoApprovalLimit: rub(5_796_000n) };
+  await client.saveReplenishmentPolicy({ ...saveRequest(0n, 6), settings }, DIRECTOR);
+  await client.setReplenishmentAutoApproval({ ...PAIR, expectedVersion: 1n, idempotencyKey: nextUuid(), isEnabled: true }, DIRECTOR);
+  const outcomes = await Promise.allSettled([
+    client.setReplenishmentAutoApproval({ ...PAIR, expectedVersion: 2n, idempotencyKey: nextUuid(), isEnabled: false }, DIRECTOR),
+    client.saveReplenishmentPolicy({ ...saveRequest(2n, 7), settings: { ...settings, targetStockDays: 7 } }, DIRECTOR),
+  ]);
+  const successes = outcomes.filter(outcome => outcome.status === 'fulfilled');
+  const conflicts = outcomes.filter(outcome => outcome.status === 'rejected');
+  expect(successes.map(outcome => outcome.value.policy?.version)).toEqual([3n]);
+  expect(conflicts.map(outcome => readErrorDetail(ConnectError.from(outcome.reason)).code)).toEqual([ErrorCode.VERSION_CONFLICT]);
+  expect((await client.getReplenishmentPolicy(PAIR, DIRECTOR)).policy).toEqual(successes[0]?.value.policy);
 });
 
 it('checks organization-wide permissions and current warehouse access before returning any replay', async () => {

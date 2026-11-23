@@ -11,6 +11,8 @@ import type {
   TablesValue,
 } from './stateReader';
 import type {
+  TableDefinitionsValue,
+  TableIndexesValue,
   TableName,
   TableRecordsValue,
 } from './tables';
@@ -59,60 +61,17 @@ export interface TransactionOutcomeValue<TResult> extends CheckpointOutcomeValue
 
 export type VolatileMetaValue = LiveMetaValue & Pick<EngineMetaValue, 'worldTimeMs'>;
 
-const createTables = (): TablesValue => ({
-  carrierLanes: createTable(TABLE_DEFINITIONS.carrierLanes),
-  cities: createTable(TABLE_DEFINITIONS.cities),
-  dealReminderMarks: createTable(TABLE_DEFINITIONS.dealReminderMarks),
-  deals: createTable(TABLE_DEFINITIONS.deals),
-  documentNumbers: createTable(TABLE_DEFINITIONS.documentNumbers),
-  documents: createTable(TABLE_DEFINITIONS.documents),
-  drivers: createTable(TABLE_DEFINITIONS.drivers),
-  idempotency: createTable(TABLE_DEFINITIONS.idempotency),
-  importJobs: createTable(TABLE_DEFINITIONS.importJobs),
-  listingPrices: createTable(TABLE_DEFINITIONS.listingPrices),
-  listings: createTable(TABLE_DEFINITIONS.listings),
-  mapNodes: createTable(TABLE_DEFINITIONS.mapNodes),
-  memberships: createTable(TABLE_DEFINITIONS.memberships),
-  notifications: createTable(TABLE_DEFINITIONS.notifications),
-  organizationRequisites: createTable(TABLE_DEFINITIONS.organizationRequisites),
-  organizations: createTable(TABLE_DEFINITIONS.organizations),
-  organizationSettings: createTable(TABLE_DEFINITIONS.organizationSettings),
-  payments: createTable(TABLE_DEFINITIONS.payments),
-  personas: createTable(TABLE_DEFINITIONS.personas),
-  priceLists: createTable(TABLE_DEFINITIONS.priceLists),
-  productLinks: createTable(TABLE_DEFINITIONS.productLinks),
-  products: createTable(TABLE_DEFINITIONS.products),
-  replenishmentApprovalReceipts: createTable(TABLE_DEFINITIONS.replenishmentApprovalReceipts),
-  replenishmentNotificationEpisodes: createTable(TABLE_DEFINITIONS.replenishmentNotificationEpisodes),
-  replenishmentPolicies: createTable(TABLE_DEFINITIONS.replenishmentPolicies),
-  roles: createTable(TABLE_DEFINITIONS.roles),
-  routeLegs: createTable(TABLE_DEFINITIONS.routeLegs),
-  salesTerms: createTable(TABLE_DEFINITIONS.salesTerms),
-  spheres: createTable(TABLE_DEFINITIONS.spheres),
-  stockBalances: createTable(TABLE_DEFINITIONS.stockBalances),
-  stockBatches: createTable(TABLE_DEFINITIONS.stockBatches),
-  stockMovements: createTable(TABLE_DEFINITIONS.stockMovements),
-  supplyContracts: createTable(TABLE_DEFINITIONS.supplyContracts),
-  supportAccessSessions: createTable(TABLE_DEFINITIONS.supportAccessSessions),
-  supportAuditEntries: createTable(TABLE_DEFINITIONS.supportAuditEntries),
-  supportBotQueue: createTable(TABLE_DEFINITIONS.supportBotQueue),
-  supportTicketMessages: createTable(TABLE_DEFINITIONS.supportTicketMessages),
-  supportTickets: createTable(TABLE_DEFINITIONS.supportTickets),
-  transportOffers: createTable(TABLE_DEFINITIONS.transportOffers),
-  transportRequests: createTable(TABLE_DEFINITIONS.transportRequests),
-  trips: createTable(TABLE_DEFINITIONS.trips),
-  users: createTable(TABLE_DEFINITIONS.users),
-  vehicles: createTable(TABLE_DEFINITIONS.vehicles),
-  warehouseEquipment: createTable(TABLE_DEFINITIONS.warehouseEquipment),
-  warehouseInbound: createTable(TABLE_DEFINITIONS.warehouseInbound),
-  warehouseLayoutSessions: createTable(TABLE_DEFINITIONS.warehouseLayoutSessions),
-  warehouseOutbound: createTable(TABLE_DEFINITIONS.warehouseOutbound),
-  warehouses: createTable(TABLE_DEFINITIONS.warehouses),
-  warehouseSensorAlerts: createTable(TABLE_DEFINITIONS.warehouseSensorAlerts),
-  warehouseTopologies: createTable(TABLE_DEFINITIONS.warehouseTopologies),
-  yardDispatchEntries: createTable(TABLE_DEFINITIONS.yardDispatchEntries),
-  yardQueuePolicies: createTable(TABLE_DEFINITIONS.yardQueuePolicies),
-});
+const createTables = (): TablesValue => {
+  const tables: Record<string, unknown> = {};
+  const addTable = <TName extends TableName>(name: TName, definition: TableDefinitionsValue[TName]): void => {
+    tables[name] = createTable<TableRecordsValue[TName], TableIndexesValue[TName]>(definition);
+  };
+  for (const name of ENGINE_COLLECTION_NAMES) {
+    addTable(name, TABLE_DEFINITIONS[name]);
+  }
+
+  return tables as TablesValue;
+};
 
 const createOverlays = (tables: TablesValue): OverlaysValue => ({
   carrierLanes: tables.carrierLanes.createOverlay(),
@@ -138,6 +97,7 @@ const createOverlays = (tables: TablesValue): OverlaysValue => ({
   productLinks: tables.productLinks.createOverlay(),
   products: tables.products.createOverlay(),
   replenishmentApprovalReceipts: tables.replenishmentApprovalReceipts.createOverlay(),
+  replenishmentAutoApprovals: tables.replenishmentAutoApprovals.createOverlay(),
   replenishmentNotificationEpisodes: tables.replenishmentNotificationEpisodes.createOverlay(),
   replenishmentPolicies: tables.replenishmentPolicies.createOverlay(),
   roles: tables.roles.createOverlay(),

@@ -12,6 +12,7 @@ import {
 } from '@skladburg/contracts/catalog/v1/showcase';
 import { ProfileKind } from '@skladburg/contracts/organization/v1/organization';
 import {
+  ReplenishmentApprovalMode,
   type ReplenishmentProposal,
   type ReplenishmentProposalOffer,
   ReplenishmentProposalOfferSchema,
@@ -52,6 +53,7 @@ import { readForecastAvailableQuantity } from './warehouseStockForecastRecords';
 
 interface ReplenishmentProposalCalculationValue {
   activeDealId?: string | undefined;
+  approvalMode?: ReplenishmentApprovalMode | undefined;
   latestSequence: number;
   proposal: ReplenishmentProposal;
   shipFromWarehouseId?: string | undefined;
@@ -171,7 +173,13 @@ export const calculateReplenishmentProposal = (
     shipFromWarehouseId: result.state === ReplenishmentProposalState.READY ? option?.shipFrom.id : undefined,
   });
   if (receipt !== undefined && isReplenishmentDealActive(readReplenishmentReceiptDeal(read, errors, key, receipt))) {
-    return { ...finish({ state: ReplenishmentProposalState.ORDER_PENDING }), activeDealId: receipt.dealId };
+    return {
+      ...finish({ state: ReplenishmentProposalState.ORDER_PENDING }),
+      activeDealId: receipt.dealId,
+      approvalMode: receipt.autoApprovalPolicyVersion === undefined
+        ? ReplenishmentApprovalMode.MANUAL
+        : ReplenishmentApprovalMode.AUTOMATIC,
+    };
   }
   const settings = policy?.settings;
   if (settings === undefined) {

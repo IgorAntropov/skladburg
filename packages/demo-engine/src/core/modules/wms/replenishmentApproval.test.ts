@@ -23,6 +23,7 @@ import { organizationChannel } from '@skladburg/contracts/runtime';
 import { ReplenishmentPolicyService } from '@skladburg/contracts/wms/v1/replenishment_policy';
 import {
   type ApproveReplenishmentProposalRequest,
+  ReplenishmentApprovalMode,
   ReplenishmentProposalService,
   ReplenishmentProposalState,
 } from '@skladburg/contracts/wms/v1/replenishment_proposal';
@@ -233,6 +234,7 @@ it('enforces both amount limits again before replay and hides the pending deal I
   const read = (await proposals(missingDealView).getReplenishmentProposal(PAIR, caller)).proposal;
   expect(read?.state).toBe(ReplenishmentProposalState.ORDER_PENDING);
   expect(read?.activeDealId).toBeUndefined();
+  expect(read?.approvalMode).toBe(ReplenishmentApprovalMode.UNSPECIFIED);
   const denied = await captureError(proposals(missingDealView).approveReplenishmentProposal(request, caller));
   expect(readErrorDetail(denied)).toMatchObject({ code: ErrorCode.PERMISSION_DENIED,
     params: { case: 'permissionDenied', value: { permission: 'deal_view' } } });

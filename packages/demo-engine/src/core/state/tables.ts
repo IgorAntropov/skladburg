@@ -132,6 +132,7 @@ import type {
 } from './records';
 import type {
   ReplenishmentApprovalReceiptValue,
+  ReplenishmentAutoApprovalValue,
   ReplenishmentNotificationEpisodeValue,
 } from './replenishmentRecords';
 import type { WarehouseLayoutSessionRecordValue } from './warehouseLayoutSessionRecord';
@@ -167,8 +168,10 @@ import {
 } from './records';
 import {
   parseReplenishmentApprovalReceipt,
+  parseReplenishmentAutoApproval,
   parseReplenishmentNotificationEpisode,
   serializeReplenishmentApprovalReceipt,
+  serializeReplenishmentAutoApproval,
   serializeReplenishmentNotificationEpisode,
 } from './replenishmentRecords';
 import {
@@ -221,6 +224,7 @@ export interface TableIndexesValue {
   productLinks: 'customerOrganizationId';
   products: 'tenantId';
   replenishmentApprovalReceipts: 'pairKey';
+  replenishmentAutoApprovals: never;
   replenishmentNotificationEpisodes: never;
   replenishmentPolicies: never;
   roles: 'tenantId';
@@ -278,6 +282,7 @@ export interface TableRecordsValue {
   productLinks: ProductLinkRecordValue;
   products: Product;
   replenishmentApprovalReceipts: ReplenishmentApprovalReceiptValue;
+  replenishmentAutoApprovals: ReplenishmentAutoApprovalValue;
   replenishmentNotificationEpisodes: ReplenishmentNotificationEpisodeValue;
   replenishmentPolicies: WarehouseStockRecordValue;
   roles: Role;
@@ -394,6 +399,7 @@ export const TABLE_DEFINITIONS: TableDefinitionsValue = {
     ...defineRecordTable(parseReplenishmentApprovalReceipt, serializeReplenishmentApprovalReceipt),
     indexKeys: { pairKey: receipt => receipt.pairKey },
   },
+  replenishmentAutoApprovals: defineRecordTable(parseReplenishmentAutoApproval, serializeReplenishmentAutoApproval),
   replenishmentNotificationEpisodes: defineRecordTable(parseReplenishmentNotificationEpisode, serializeReplenishmentNotificationEpisode),
   replenishmentPolicies: stockRecordTable,
   roles: defineMessageTable(RoleSchema, role => role.id, { tenantId: role => role.tenantId }),

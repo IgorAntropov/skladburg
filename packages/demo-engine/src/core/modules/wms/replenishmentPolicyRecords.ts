@@ -1,14 +1,25 @@
 import type { Organization } from '@skladburg/contracts/organization/v1/organization';
 
-import { fromBinary } from '@bufbuild/protobuf';
+import {
+  create,
+  fromBinary,
+  toBinary,
+} from '@bufbuild/protobuf';
 import { ProfileKind } from '@skladburg/contracts/organization/v1/organization';
+import { organizationChannel } from '@skladburg/contracts/runtime';
 import {
   type ReplenishmentPolicy,
   ReplenishmentPolicySchema,
 } from '@skladburg/contracts/wms/v1/replenishment_policy';
+import { ReplenishmentPolicyChangedSchema } from '@skladburg/contracts/wms/v1/replenishment_policy_events';
 
 import type { IDomainErrors } from '../../errors/index';
-import type { IStateReader } from '../../state/index';
+import type {
+  IStateReader,
+  IStateTransaction,
+} from '../../state/index';
+import type { WarehouseStockRecordValue } from '../../state/records';
+import type { IEventOutbox } from '../moduleRuntime';
 
 import {
   isOrganizationVisibleToViewer,
@@ -26,6 +37,14 @@ export interface ReplenishmentPolicyKeyValue {
 export const replenishmentPolicyRecordId = ({ organizationId, productId, warehouseId }: ReplenishmentPolicyKeyValue): string =>
   `${organizationId}/${warehouseId}/${productId}`;
 
+export const readReplenishmentPolicyKey = (record: WarehouseStockRecordValue): ReplenishmentPolicyKeyValue | undefined => {
+  const { id, lookupKey: organizationId, scopeId: warehouseId } = record;
+  const [policyOrganizationId, policyWarehouseId, productId, extra] = id.split('/');
+  return policyOrganizationId === organizationId && policyWarehouseId === warehouseId && productId !== undefined && extra === undefined
+    ? { organizationId, productId, warehouseId }
+    : undefined;
+};
+
 export const readReplenishmentPolicy = (
   reader: IStateReader,
   errors: IDomainErrors,
@@ -42,6 +61,22 @@ export const readReplenishmentPolicy = (
     throw errors.internal();
   }
   return policy;
+};
+
+export const writeReplenishmentPolicy = (transaction: IStateTransaction, policy: ReplenishmentPolicy): void => {
+  transaction.put('replenishmentPolicies', {
+    bytes: toBinary(ReplenishmentPolicySchema, policy),
+    id: replenishmentPolicyRecordId(policy),
+    lookupKey: policy.organizationId,
+    scopeId: policy.warehouseId,
+  });
+};
+
+export const publishReplenishmentPolicyChanged = (transaction: IStateTransaction, outbox: IEventOutbox, organizationId: string): void => {
+  outbox.add(transaction, organizationChannel(organizationId), {
+    case: 'replenishmentPolicyChanged',
+    value: create(ReplenishmentPolicyChangedSchema, { organizationId }),
+  });
 };
 
 export const readReplenishmentCounterparty = (

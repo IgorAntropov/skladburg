@@ -85,6 +85,7 @@ type UnseededTableName
     | 'payments'
     | 'productLinks'
     | 'replenishmentApprovalReceipts'
+    | 'replenishmentAutoApprovals'
     | 'replenishmentNotificationEpisodes'
     | 'replenishmentPolicies'
     | 'stockBalances'

@@ -6,6 +6,20 @@ import "buf/validate/validate.proto";
 import "common/v1/method_options.proto";
 import "common/v1/money.proto";
 
+enum ReplenishmentAutoApprovalStatus {
+  REPLENISHMENT_AUTO_APPROVAL_STATUS_UNSPECIFIED = 0;
+  REPLENISHMENT_AUTO_APPROVAL_STATUS_OFF = 1;
+  REPLENISHMENT_AUTO_APPROVAL_STATUS_ENABLED = 2;
+  REPLENISHMENT_AUTO_APPROVAL_STATUS_REQUIRES_REAUTHORIZATION = 3;
+}
+
+enum ReplenishmentAutoApprovalReason {
+  REPLENISHMENT_AUTO_APPROVAL_REASON_UNSPECIFIED = 0;
+  REPLENISHMENT_AUTO_APPROVAL_REASON_POLICY_CHANGED = 1;
+  REPLENISHMENT_AUTO_APPROVAL_REASON_ACCESS_REVOKED = 2;
+  REPLENISHMENT_AUTO_APPROVAL_REASON_ORDER_STOPPED = 3;
+}
+
 message ReplenishmentPolicySettings {
   optional uint32 target_stock_days = 1 [
     (buf.validate.field).required = true,
@@ -24,6 +38,8 @@ message ReplenishmentPolicy {
   string product_id = 3;
   int64 version = 4;
   ReplenishmentPolicySettings settings = 5;
+  ReplenishmentAutoApprovalStatus auto_approval_status = 6;
+  ReplenishmentAutoApprovalReason auto_approval_reason = 7;
 }
 
 message GetReplenishmentPolicyRequest {
@@ -50,12 +66,30 @@ message SaveReplenishmentPolicyResponse {
   ReplenishmentPolicy policy = 1;
 }
 
+message SetReplenishmentAutoApprovalRequest {
+  string warehouse_id = 1 [(buf.validate.field).string.uuid = true];
+  string product_id = 2 [(buf.validate.field).string.uuid = true];
+  optional bool is_enabled = 3 [(buf.validate.field).required = true];
+  optional int64 expected_version = 4 [
+    (buf.validate.field).required = true,
+    (buf.validate.field).int64.gt = 0
+  ];
+  string idempotency_key = 5 [(buf.validate.field).string.uuid = true];
+}
+
+message SetReplenishmentAutoApprovalResponse {
+  ReplenishmentPolicy policy = 1;
+}
+
 service ReplenishmentPolicyService {
   rpc GetReplenishmentPolicy(GetReplenishmentPolicyRequest) returns (GetReplenishmentPolicyResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (common.v1.access).permission.name = "auto_order_view";
   }
   rpc SaveReplenishmentPolicy(SaveReplenishmentPolicyRequest) returns (SaveReplenishmentPolicyResponse) {
+    option (common.v1.access).permission.name = "auto_order_manage";
+  }
+  rpc SetReplenishmentAutoApproval(SetReplenishmentAutoApprovalRequest) returns (SetReplenishmentAutoApprovalResponse) {
     option (common.v1.access).permission.name = "auto_order_manage";
   }
 }

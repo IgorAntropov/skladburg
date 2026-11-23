@@ -15,7 +15,10 @@ interface ReplenishmentPairValue {
 }
 
 type ReplenishmentPermissionValue
-  = 'auto_order_view' | 'deal_approve' | 'deal_create' | 'deal_view' | 'inventory_view' | 'marketplace_view' | 'warehouse_view';
+  = 'auto_order_approve' | 'auto_order_manage' | 'auto_order_view' | 'deal_approve'
+    | 'deal_create' | 'deal_view' | 'inventory_view' | 'marketplace_view' | 'warehouse_view';
+
+const SEND_PERMISSIONS = ['auto_order_approve', 'auto_order_view', 'marketplace_view', 'deal_create', 'deal_view', 'deal_approve'] as const;
 
 export const hasReplenishmentPermission = (
   caller: PermissionCallerValue,
@@ -34,6 +37,18 @@ export const enforceReplenishmentPermission = (
     throw errors.permissionDenied(permission, warehouseId);
   }
 };
+
+export const enforceReplenishmentSendPermissions = (errors: IDomainErrors, caller: PermissionCallerValue, warehouseId: string): void => {
+  for (const permission of SEND_PERMISSIONS) {
+    enforceReplenishmentPermission(errors, caller, permission, undefined);
+  }
+  enforceReplenishmentPermission(errors, caller, 'inventory_view', warehouseId);
+};
+
+export const canDelegateReplenishment = (caller: PermissionCallerValue, warehouseId: string): boolean =>
+  caller.admission.kind === 'membership' && SEND_PERMISSIONS.every(permission => hasReplenishmentPermission(caller, permission, undefined))
+  && hasReplenishmentPermission(caller, 'auto_order_manage', undefined)
+  && hasReplenishmentPermission(caller, 'warehouse_view', warehouseId) && hasReplenishmentPermission(caller, 'inventory_view', warehouseId);
 
 export const authorizeReplenishmentPair = (
   reader: IStateReader,

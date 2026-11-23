@@ -15,7 +15,10 @@ import {
   marketChannel,
   organizationChannel,
 } from '@skladburg/contracts/runtime';
-import { ReplenishmentProposalService } from '@skladburg/contracts/wms/v1/replenishment_proposal';
+import {
+  ReplenishmentApprovalMode,
+  ReplenishmentProposalService,
+} from '@skladburg/contracts/wms/v1/replenishment_proposal';
 import {
   QueryClient,
   QueryClientProvider,
@@ -62,12 +65,15 @@ it('refreshes on events and a world-clock deadline, clears stale quotes on error
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'performance'] });
   const readWorldTime = (): number => START_WORLD_MS + performance.now() * 2;
   let isProposalUnavailable = false;
+  let canViewDeals = true;
   const readProposal = vi.fn(() => {
     if (isProposalUnavailable) {
       throw new ConnectError('Unavailable', Code.Unavailable);
     }
     return {
       proposal: {
+        activeDealId: canViewDeals ? 'a0000000-0000-4000-8000-000000000001' : undefined,
+        approvalMode: canViewDeals ? ReplenishmentApprovalMode.AUTOMATIC : ReplenishmentApprovalMode.UNSPECIFIED,
         asOf: timestampFromMs(readWorldTime()),
         calculationToken: readWorldTime() < ARRIVAL_MS ? 'before' : 'after',
         nextRefreshAt: readWorldTime() < ARRIVAL_MS ? timestampFromMs(ARRIVAL_MS) : undefined,
@@ -86,6 +92,7 @@ it('refreshes on events and a world-clock deadline, clears stale quotes on error
             { isOrganizationWide: true, permission: 'auto_order_view' },
             { permission: 'inventory_view', warehouseIds: [WAREHOUSE] },
             { permission: 'warehouse_view', warehouseIds: [WAREHOUSE] },
+            ...(canViewDeals ? [{ isOrganizationWide: true, permission: 'deal_view' }] : []),
             ...(canViewMarket ? [{ isOrganizationWide: true, permission: 'marketplace_view' }] : []),
           ],
         }),
@@ -135,11 +142,20 @@ it('refreshes on events and a world-clock deadline, clears stale quotes on error
   expect(result.current.data?.proposal?.calculationToken).toBe('after');
   expect(readProposal).toHaveBeenCalledTimes(7);
 
+  expect(result.current.data?.proposal?.approvalMode).toBe(ReplenishmentApprovalMode.AUTOMATIC);
+  canViewDeals = false;
+  await act(() => client.invalidateQueries({ queryKey: ['session'] }));
+  await advance(5);
+  await advance(5);
+  expect(result.current.data?.proposal?.approvalMode).toBe(ReplenishmentApprovalMode.UNSPECIFIED);
+  expect(result.current.data?.proposal?.activeDealId).toBeUndefined();
+  expect(readProposal).toHaveBeenCalledTimes(8);
+
   canViewMarket = false;
   await act(async () => {
     await client.invalidateQueries({ queryKey: ['session'] });
   });
   await advance(5);
   expect(result.current.data).toBeUndefined();
-  expect(readProposal).toHaveBeenCalledTimes(7);
+  expect(readProposal).toHaveBeenCalledTimes(8);
 });

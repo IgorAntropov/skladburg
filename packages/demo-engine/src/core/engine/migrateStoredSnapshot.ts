@@ -21,6 +21,7 @@ const PRE_YARD_DISPATCH_SCHEMA_VERSION = 27;
 const PRE_WAREHOUSE_EQUIPMENT_SCHEMA_VERSION = 29;
 const PRE_REPLENISHMENT_POLICY_SCHEMA_VERSION = 31;
 const PRE_REPLENISHMENT_APPROVAL_SCHEMA_VERSION = 32;
+const PRE_REPLENISHMENT_AUTO_APPROVAL_SCHEMA_VERSION = 33;
 
 const addStockCollections = (snapshot: EngineSnapshotValue): EngineSnapshotValue => ({
   ...snapshot,
@@ -116,9 +117,15 @@ export const migrateStoredSnapshot = async (
   stored: EngineSnapshotValue,
   scenario: DemoScenarioValue | undefined,
 ): Promise<EngineSnapshotValue> => {
+  const withAutoApproval = { ...stored, collections: { ...stored.collections, replenishmentAutoApprovals: new Map() } };
+  if (stored.schemaVersion === PRE_REPLENISHMENT_AUTO_APPROVAL_SCHEMA_VERSION) {
+    return { ...withAutoApproval, schemaVersion: ENGINE_SCHEMA_VERSION };
+  }
   const withReplenishmentApprovals = {
-    ...stored,
-    collections: { ...stored.collections, replenishmentApprovalReceipts: new Map(), replenishmentNotificationEpisodes: new Map() },
+    ...withAutoApproval,
+    collections: {
+      ...withAutoApproval.collections, replenishmentApprovalReceipts: new Map(), replenishmentNotificationEpisodes: new Map(),
+    },
   };
   if (stored.schemaVersion === PRE_REPLENISHMENT_APPROVAL_SCHEMA_VERSION) {
     return { ...withReplenishmentApprovals, schemaVersion: ENGINE_SCHEMA_VERSION };

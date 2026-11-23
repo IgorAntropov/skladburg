@@ -113,8 +113,10 @@ test('migrates a saved world to fleet storage and restores an edited driver afte
     await expect.poll(migrated.readStartup).toMatchObject({ kind: 'ready', storage: 'indexed-db' });
     expect(await readStoredEngineSnapshot(page, PRESERVED_STORES)).toBe(savedRecords);
     const metadata: unknown = JSON.parse(await readStoredEngineSnapshot(page, ['meta']));
-    expect(metadata).toEqual([['meta', ['engineMeta', 'schemaVersion'], [expect.any(Object), 33]]]);
-    const stores = ['replenishmentApprovalReceipts', 'replenishmentNotificationEpisodes', 'replenishmentPolicies'];
+    expect(metadata).toEqual([['meta', ['engineMeta', 'schemaVersion'], [expect.any(Object), 34]]]);
+    const stores = [
+      'replenishmentApprovalReceipts', 'replenishmentAutoApprovals', 'replenishmentNotificationEpisodes', 'replenishmentPolicies',
+    ];
     const replenishment: unknown = JSON.parse(await readStoredEngineSnapshot(page, stores));
     expect(replenishment).toEqual(stores.map(store => [store, [], []]));
     expect(migrated.hasRequestedChunk('fleet')).toBe(false);

@@ -6,6 +6,7 @@ import type {
 import { create } from '@bufbuild/protobuf';
 import {
   GetReplenishmentProposalResponseSchema,
+  ReplenishmentApprovalMode,
   ReplenishmentProposalService,
 } from '@skladburg/contracts/wms/v1/replenishment_proposal';
 
@@ -34,9 +35,14 @@ export const createReplenishmentProposalService = (runtime: IModuleRuntime): Ser
     enforceReplenishmentPermission(errors, caller, 'marketplace_view', undefined);
     enforceReplenishmentPermission(errors, caller, 'inventory_view', request.warehouseId);
     const { product, warehouse } = authorizeReplenishmentPair(read, errors, caller, 'auto_order_view', request);
-    const { activeDealId, proposal } = calculateReplenishmentProposal(runtime, warehouse, product);
+    const { activeDealId, approvalMode, proposal } = calculateReplenishmentProposal(runtime, warehouse, product);
+    const canViewDeal = hasReplenishmentPermission(caller, 'deal_view', undefined);
     return create(GetReplenishmentProposalResponseSchema, {
-      proposal: { ...proposal, activeDealId: hasReplenishmentPermission(caller, 'deal_view', undefined) ? activeDealId : undefined },
+      proposal: {
+        ...proposal,
+        activeDealId: canViewDeal ? activeDealId : undefined,
+        approvalMode: (canViewDeal ? approvalMode : undefined) ?? ReplenishmentApprovalMode.UNSPECIFIED,
+      },
     });
   },
 });

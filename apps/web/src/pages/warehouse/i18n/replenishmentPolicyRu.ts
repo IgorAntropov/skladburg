@@ -24,7 +24,7 @@ export const replenishmentPolicyMessages = {
   'supplyPolicy.leave': 'В политике есть несохранённые изменения.',
   'supplyPolicy.leaveAction': 'Выйти без сохранения',
   'supplyPolicy.limit': 'Лимит автоапрува, ₽',
-  'supplyPolicy.limitHint': 'В демо лимит сохраняется для будущей настройки автоапрува.',
+  'supplyPolicy.limitHint': 'Сохрани лимит на заказ с доставкой. Автоподтверждение включается отдельно.',
   'supplyPolicy.limitWithinBudget': 'Лимит автоапрува должен укладываться в бюджет заказа.',
   'supplyPolicy.noAccess': 'Политика снабжения недоступна.',
   'supplyPolicy.noDirectoryAccess': 'Для выбора контрагентов нужен доступ к справочнику.',

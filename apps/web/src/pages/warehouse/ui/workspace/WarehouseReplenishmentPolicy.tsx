@@ -24,6 +24,7 @@ import type { ReplenishmentPolicyScopeValue } from '../../api/useReplenishmentPo
 import { useReplenishmentPolicy } from '../../api/useReplenishmentPolicy';
 import { useReplenishmentPolicyPartners } from '../../api/useReplenishmentPolicyPartners';
 import { replenishmentPolicyMessages } from '../../i18n/replenishmentPolicyRu';
+import { WarehouseReplenishmentAutoApproval } from './WarehouseReplenishmentAutoApproval';
 import { WarehouseReplenishmentPolicyForm } from './WarehouseReplenishmentPolicyForm';
 import { WarehouseReplenishmentPolicyValues } from './WarehouseReplenishmentPolicyValues';
 
@@ -131,7 +132,17 @@ export const WarehouseReplenishmentPolicy = ({
                               {t('supplyPolicy.empty')}
                             </p>
                           )
-                        : <WarehouseReplenishmentPolicyValues partners={partners.data} settings={policy.settings} t={t} />}
+                        : (
+                            <>
+                              <WarehouseReplenishmentPolicyValues partners={partners.data} settings={policy.settings} t={t} />
+                              <WarehouseReplenishmentAutoApproval
+                                hasReadError={query.isError}
+                                isRefreshing={query.isFetching}
+                                onRefresh={handleRefresh}
+                                policy={policy}
+                              />
+                            </>
+                          )}
                       {canManage
                         ? (
                             <AccessButton

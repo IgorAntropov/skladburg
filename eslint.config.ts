@@ -87,6 +87,7 @@ const lazyWarehouseSupplyPolicyFiles = [
   'apps/web/src/pages/warehouse/api/useReplenishmentPolicy.ts',
   'apps/web/src/pages/warehouse/api/useReplenishmentPolicyPartners.ts',
   'apps/web/src/pages/warehouse/model/replenishmentPolicyForm.ts',
+  'apps/web/src/pages/warehouse/ui/workspace/WarehouseReplenishmentAutoApproval.tsx',
   'apps/web/src/pages/warehouse/ui/workspace/WarehouseReplenishmentPolicy.tsx',
   'apps/web/src/pages/warehouse/ui/workspace/WarehouseReplenishmentPolicyForm.tsx',
   'apps/web/src/pages/warehouse/ui/workspace/WarehouseReplenishmentPolicyValues.tsx',
@@ -530,7 +531,8 @@ const warehouseYardPolicyChunkLazyRestriction: LazyModuleRestrictionValue = {
 };
 const warehouseSupplyPolicyChunkLazyRestriction: LazyModuleRestrictionValue = {
   moduleLabel: 'the warehouse supply policy chunk',
-  regex: '(^|/)(WarehouseReplenishmentPolicy(?:Form|Values)?|replenishmentPolicyForm|useReplenishmentPolicy(?:Partners)?)(\\.[^/]+)?$',
+  regex: '(^|/)(WarehouseReplenishment(?:AutoApproval|Policy(?:Form|Values)?)|'
+    + 'replenishmentAutoApprovalRu|replenishmentPolicyForm|useReplenishmentPolicy(?:Partners)?)(\\.[^/]+)?$',
 };
 const warehouseReplenishmentProposalChunkLazyRestriction: LazyModuleRestrictionValue = {
   moduleLabel: 'the warehouse replenishment proposal chunk',

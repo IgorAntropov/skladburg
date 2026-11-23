@@ -943,6 +943,12 @@ const WAREHOUSE_EQUIPMENT_SHAPE_FINGERPRINT = [
   ...YARD_DISPATCH_SHAPE_FINGERPRINT, 'collection.warehouseEquipment:{bytes:bytes,id:string,lookupKey:string,scopeId:string}',
 ].sort();
 
+const WAREHOUSE_SENSOR_ALERTS_SHAPE_FINGERPRINT = [
+  ...WAREHOUSE_EQUIPMENT_SHAPE_FINGERPRINT,
+  'collection.warehouseSensorAlerts:{alertBytes:bytes,id:string,lastSample:number,tenantId:string,warehouseId:string}'
+  + '|{id:string,lastSample:number,tenantId:string,warehouseId:string}',
+].sort();
+
 const SHAPE_FINGERPRINTS = {
   ...PRE_SETTLEMENT_SHAPE_FINGERPRINTS,
   24: PRE_SETTLEMENT_SHAPE_FINGERPRINTS[23] ?? [],
@@ -955,10 +961,10 @@ const SHAPE_FINGERPRINTS = {
   28: YARD_DISPATCH_SHAPE_FINGERPRINT,
   29: YARD_DISPATCH_SHAPE_FINGERPRINT,
   30: WAREHOUSE_EQUIPMENT_SHAPE_FINGERPRINT,
-  31: [
-    ...WAREHOUSE_EQUIPMENT_SHAPE_FINGERPRINT,
-    'collection.warehouseSensorAlerts:{alertBytes:bytes,id:string,lastSample:number,tenantId:string,warehouseId:string}'
-    + '|{id:string,lastSample:number,tenantId:string,warehouseId:string}',
+  31: WAREHOUSE_SENSOR_ALERTS_SHAPE_FINGERPRINT,
+  32: [
+    ...WAREHOUSE_SENSOR_ALERTS_SHAPE_FINGERPRINT,
+    'collection.replenishmentPolicies:{bytes:bytes,id:string,lookupKey:string,scopeId:string}',
   ].sort(),
 } as Readonly<Record<number, readonly string[]>>;
 
@@ -1073,6 +1079,7 @@ const populatedTask: SchedulerTaskValue = {
     transaction.put('transportRequests', create(TransportRequestRecordSchema, { dealId: 'fingerprint-deal', id: 'fingerprint-request' }));
     transaction.put('trips', create(TripRecordSchema, { dealId: 'fingerprint-deal', id: 'fingerprint-request' }));
     const stockRecord = { bytes: Uint8Array.of(), id: 'fingerprint-stock', lookupKey: 'lookup', scopeId: 'scope' };
+    transaction.put('replenishmentPolicies', stockRecord);
     transaction.put('stockBalances', stockRecord);
     transaction.put('stockBatches', stockRecord);
     transaction.put('stockMovements', stockRecord);
@@ -1170,8 +1177,9 @@ describe('schema version of a snapshot', () => {
     expect(isCurrentSnapshot({ ...empty, schemaVersion: 1 }, empty.meta.seedVersion)).toBe(false);
   });
 
-  it('is version 31 with private sensor state, equipment records and the yard dispatch journal', () => {
-    expect(ENGINE_SCHEMA_VERSION).toBe(31);
+  it('is version 32 with an empty replenishment policy collection', () => {
+    expect(ENGINE_SCHEMA_VERSION).toBe(32);
+    expect(createSeedSnapshot().collections.replenishmentPolicies.size).toBe(0);
     expect(createSeedSnapshot().collections.warehouseSensorAlerts.size).toBe(0);
     expect(createSeedSnapshot().collections.warehouseEquipment.size).toBe(1);
     expect(createSeedSnapshot().meta.schedulerDueAtMs).toEqual({});

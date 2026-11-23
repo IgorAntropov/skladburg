@@ -18,6 +18,7 @@ import type { WarehouseWorkTranslate } from '../../i18n/workspaceSection';
 
 import { useWarehouseStockForecast } from '../../api/useWarehouseStockForecast';
 import { warehouseStockForecastMessages } from '../../i18n/warehouseStockForecastRu';
+import { WarehouseReplenishmentPolicySlot } from './WarehouseReplenishmentPolicySlot';
 
 interface ForecastDetailsProps {
   forecast: WarehouseStockForecast;
@@ -25,6 +26,7 @@ interface ForecastDetailsProps {
 }
 
 interface WarehouseStockForecastProps {
+  onEditingSupplyChange: (isEditing: boolean) => void;
   t: WarehouseWorkTranslate;
   warehouseId: string;
 }
@@ -139,7 +141,7 @@ const ForecastDetails = ({ forecast, t }: ForecastDetailsProps): ReactElement =>
   );
 };
 
-export const WarehouseStockForecastPanel = ({ t, warehouseId }: WarehouseStockForecastProps): ReactElement => {
+export const WarehouseStockForecastPanel = ({ onEditingSupplyChange, t, warehouseId }: WarehouseStockForecastProps): ReactElement => {
   const { createSectionTranslator, t: baseText } = useI18n();
   const query = useWarehouseStockForecast(warehouseId);
   const text = createSectionTranslator(warehouseStockForecastMessages);
@@ -157,7 +159,20 @@ export const WarehouseStockForecastPanel = ({ t, warehouseId }: WarehouseStockFo
       onRetry={query.refetch}
       skeleton={<Skeleton className="h-36 w-full" />}
     >
-      {({ forecast }) => forecast === undefined ? null : <ForecastDetails forecast={forecast} t={t} />}
+      {({ forecast }) => forecast === undefined
+        ? null
+        : (
+            <div className="flex min-w-0 flex-col gap-3">
+              <ForecastDetails forecast={forecast} t={t} />
+              <WarehouseReplenishmentPolicySlot
+                key={forecast.productId}
+                onEditingChange={onEditingSupplyChange}
+                productId={forecast.productId}
+                productName={forecast.productName}
+                warehouseId={warehouseId}
+              />
+            </div>
+          )}
     </WidgetStates>
   );
 };

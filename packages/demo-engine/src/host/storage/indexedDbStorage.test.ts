@@ -5,6 +5,9 @@ import {
   toBinary,
 } from '@bufbuild/protobuf';
 import { timestampFromMs } from '@bufbuild/protobuf/wkt';
+import { createClient } from '@connectrpc/connect';
+import { ProductSchema } from '@skladburg/contracts/catalog/v1/catalog';
+import { WarehouseSensorAlertSchema } from '@skladburg/contracts/common/v1/warehouse_sensor_alert';
 import {
   ReceivingTaskSchema,
   ReceivingTaskStatus,
@@ -13,6 +16,7 @@ import {
   YardDispatchEntrySchema,
   YardDispatchOutcome,
 } from '@skladburg/contracts/wms/v1/receiving';
+import { ReplenishmentPolicyService } from '@skladburg/contracts/wms/v1/replenishment_policy';
 import { WarehouseEquipmentStatus } from '@skladburg/contracts/wms/v1/warehouse_equipment';
 import { YardQueuePolicySchema } from '@skladburg/contracts/wms/v1/yard_queue_policy';
 import { IDBFactory } from 'fake-indexeddb';
@@ -38,6 +42,7 @@ import type { IIndexedDbEngineStorage } from './indexedDbStorage';
 import { createEngine } from '../../core/engine/index';
 import {
   createEngineCaller,
+  createEngineTransport,
   createFakeRealTime,
   createWarehouseRequest,
   TEST_ENGINE_EPOCH,
@@ -49,10 +54,12 @@ import {
   SeedUserId,
   SeedWarehouseId,
 } from '../../core/seed/index';
+import { WAREHOUSE_STOCK_FORECAST_DEMO } from '../../core/seed/warehouseStockForecastDemo';
 import {
   createEngineState,
   TABLE_DEFINITIONS,
 } from '../../core/state/index';
+import { ENGINE_SCHEMA_VERSION } from '../../core/state/schemaVersion';
 import { WAREHOUSE_YARD_MORNING } from '../../protocol/demoScenario';
 import {
   createIndexedDbStorage,
@@ -532,16 +539,52 @@ const storePreviousWorld = async (
 };
 
 describe('createIndexedDbStorage over a database of the previous version', () => {
+  it('adds an empty policy store to v25, preserves an open sensor alert and restores a saved policy and its replay', async () => {
+    const factory = new IDBFactory();
+    const seed = createSeedSnapshot();
+    const { productId, tenantId, warehouseId } = WAREHOUSE_STOCK_FORECAST_DEMO;
+    const channelId = 'sensor-channel';
+    const alert = create(WarehouseSensorAlertSchema, { channelId, id: 'open-alert', openedAt: timestampFromMs(seed.meta.worldTimeMs),
+      warehouseId, zoneCode: 'COLD-1', zoneId: 'cold-zone' });
+    const products = new Map(seed.collections.products);
+    products.set(productId, toBinary(ProductSchema, create(ProductSchema, { id: productId, tenantId })));
+    const warehouseSensorAlerts = new Map([[channelId, {
+      alertBytes: toBinary(WarehouseSensorAlertSchema, alert), id: channelId, lastSample: 12, tenantId, warehouseId,
+    }]]);
+    const legacy = { ...seed, collections: { ...seed.collections, products, warehouseSensorAlerts }, schemaVersion: 31 };
+    await storePreviousWorld(factory, 25, legacy, ['replenishmentPolicies']);
+
+    const storage = await openStorage(factory);
+    const realTime = createFakeRealTime();
+    const engine = await createEngine({ epoch: TEST_ENGINE_EPOCH, realTime, storage });
+    const caller = createEngineCaller(engine).options(SeedUserId.ADMIN_1, tenantId);
+    const pair = { productId, warehouseId };
+    const client = createClient(ReplenishmentPolicyService, createEngineTransport(engine, true));
+    expect(await storage.load()).toEqual({ ...legacy, schemaVersion: ENGINE_SCHEMA_VERSION });
+    expect((await client.getReplenishmentPolicy(pair, caller)).policy).toBeUndefined();
+    const request = { ...pair, expectedVersion: 0n, idempotencyKey: WAREHOUSE_KEY, settings: { safetyStockDays: 1, targetStockDays: 6 } };
+    const saved = await client.saveReplenishmentPolicy(request, caller);
+    expect(saved.policy?.version).toBe(1n);
+    storage.close();
+
+    const reopened = await openStorage(factory);
+    const restarted = await createEngine({ epoch: TEST_ENGINE_EPOCH, realTime, storage: reopened });
+    const reloaded = createClient(ReplenishmentPolicyService, createEngineTransport(restarted, true));
+    expect((await reloaded.getReplenishmentPolicy(pair, caller)).policy).toEqual(saved.policy);
+    expect(await reloaded.saveReplenishmentPolicy(request, caller)).toEqual(saved);
+    expect((await reopened.load())?.collections.warehouseSensorAlerts).toEqual(warehouseSensorAlerts);
+  });
+
   it('adds the private sensor store to v24 and preserves the saved world on reopening', async () => {
     const factory = new IDBFactory();
     const legacy = { ...createSeedSnapshot(), schemaVersion: 30 };
     await storePreviousWorld(factory, 24, legacy, ['warehouseSensorAlerts']);
     const storage = await openStorage(factory);
     await createEngine({ epoch: TEST_ENGINE_EPOCH, realTime: createFakeRealTime(), storage });
-    expect(await storage.load()).toEqual({ ...legacy, schemaVersion: 31 });
+    expect(await storage.load()).toEqual({ ...legacy, schemaVersion: ENGINE_SCHEMA_VERSION });
     storage.close();
     const reopened = await openStorage(factory);
-    expect(await reopened.load()).toEqual({ ...legacy, schemaVersion: 31 });
+    expect(await reopened.load()).toEqual({ ...legacy, schemaVersion: ENGINE_SCHEMA_VERSION });
   });
 
   it('upgrades v23 atomically and resumes the occupied morning yard station after reopening', async () => {
@@ -583,7 +626,7 @@ describe('createIndexedDbStorage over a database of the previous version', () =>
     }
     expect({ ...upgraded.collections, warehouseEquipment: new Map() }).toEqual(legacy.collections);
     expect(upgraded.meta).toEqual(legacy.meta);
-    expect(upgraded.schemaVersion).toBe(31);
+    expect(upgraded.schemaVersion).toBe(ENGINE_SCHEMA_VERSION);
     const migrated = readWarehouseEquipmentRecord(createEngineState(upgraded).read, warehouseId);
     expect(migrated?.equipment.map(({ unit }) => unit?.batteryPercent)).toEqual([18, 85]);
     expect(migrated?.equipment.map(({ unit }) => unit?.taskId)).toEqual([undefined, undefined]);
@@ -667,11 +710,11 @@ describe('createIndexedDbStorage over a database of the previous version', () =>
     const storage = await openStorage(factory);
     await createEngine({ epoch: TEST_ENGINE_EPOCH, realTime: createFakeRealTime(), storage });
     const loaded = await storage.load();
-    expect(loaded?.schemaVersion).toBe(31);
+    expect(loaded?.schemaVersion).toBe(ENGINE_SCHEMA_VERSION);
     expect(loaded).toEqual({
       collections: { ...priorCollections, yardDispatchEntries: new Map() },
       meta: seed.meta,
-      schemaVersion: 31,
+      schemaVersion: ENGINE_SCHEMA_VERSION,
     });
     const promoted = create(ReceivingTaskSchema, {
       id: 'receiving-2', status: ReceivingTaskStatus.OPEN, version: 8, warehouseId, yardAdmissionStatus: YardAdmissionStatus.WAITING_DOCK,

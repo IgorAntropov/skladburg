@@ -19,6 +19,7 @@ const PRE_WAREHOUSE_LAYOUT_DRAFTS_SCHEMA_VERSION = 25;
 const PRE_YARD_QUEUE_POLICY_SCHEMA_VERSION = 26;
 const PRE_YARD_DISPATCH_SCHEMA_VERSION = 27;
 const PRE_WAREHOUSE_EQUIPMENT_SCHEMA_VERSION = 29;
+const PRE_REPLENISHMENT_POLICY_SCHEMA_VERSION = 31;
 
 const addStockCollections = (snapshot: EngineSnapshotValue): EngineSnapshotValue => ({
   ...snapshot,
@@ -114,7 +115,14 @@ export const migrateStoredSnapshot = async (
   stored: EngineSnapshotValue,
   scenario: DemoScenarioValue | undefined,
 ): Promise<EngineSnapshotValue> => {
-  const snapshot = { ...stored, collections: { ...stored.collections, warehouseSensorAlerts: new Map() } };
+  const withReplenishmentPolicies = { ...stored, collections: { ...stored.collections, replenishmentPolicies: new Map() } };
+  if (stored.schemaVersion === PRE_REPLENISHMENT_POLICY_SCHEMA_VERSION) {
+    return { ...withReplenishmentPolicies, schemaVersion: ENGINE_SCHEMA_VERSION };
+  }
+  const snapshot = {
+    ...withReplenishmentPolicies,
+    collections: { ...withReplenishmentPolicies.collections, warehouseSensorAlerts: new Map() },
+  };
   if (snapshot.schemaVersion === 30) {
     return { ...snapshot, schemaVersion: ENGINE_SCHEMA_VERSION };
   }

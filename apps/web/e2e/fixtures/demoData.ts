@@ -24,6 +24,11 @@ export const PERSONAS = {
     organizationName: 'Прокатный ряд',
     sections: TRADING_SECTIONS,
   },
+  freshBuyer: {
+    id: '90000009-0000-4000-8000-000000000000',
+    organizationName: 'Тёплый угол',
+    sections: TRADING_SECTIONS,
+  },
   freshCarrier: {
     id: '90000003-0000-4000-8000-000000000000',
     organizationName: 'Северный холод',

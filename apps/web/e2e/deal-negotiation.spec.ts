@@ -1,7 +1,5 @@
 import { DealStatus } from '@skladburg/contracts/deal/v1/deal';
 
-import type { PersonaValue } from './fixtures/demoData.ts';
-
 import {
   FOREIGN_NETWORK_SITE,
   GOLDEN_APPLES,
@@ -22,12 +20,6 @@ import {
 import { createDealRobot } from './robots/deal-robot.ts';
 import { createNavigationRobot } from './robots/navigation-robot.ts';
 import { createPersonaRobot } from './robots/persona-robot.ts';
-
-const BUYER = {
-  id: '90000009-0000-4000-8000-000000000000',
-  organizationName: PERSONAS.freshCustomer.organizationName,
-  sections: PERSONAS.freshCustomer.sections,
-} satisfies PersonaValue;
 
 const MOSCOW_WAREHOUSE_ID = OWN_NETWORK_SITES[0].id;
 const GOLDEN_APPLES_ADDRESS = toObjectHash(toListingRoute(GOLDEN_APPLES.id));
@@ -87,8 +79,8 @@ test.describe('deal negotiation', () => {
     const persona = createPersonaRobot(page);
     const buyer = createDealRobot(page);
 
-    await persona.openAsPersona(GOLDEN_APPLES_ADDRESS, BUYER.id);
-    await persona.expectCurrentPersona(BUYER);
+    await persona.openAsPersona(GOLDEN_APPLES_ADDRESS, PERSONAS.freshBuyer.id);
+    await persona.expectCurrentPersona(PERSONAS.freshBuyer);
     await createCatalogRobot(page).expectInspectorOpen(GOLDEN_APPLES.name);
 
     const address = await buyer.createDraft(MOSCOW_WAREHOUSE_ID, '1440');

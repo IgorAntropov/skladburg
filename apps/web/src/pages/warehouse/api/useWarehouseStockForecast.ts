@@ -15,6 +15,7 @@ import {
   useSessionQuery,
 } from '@/entities/session';
 import {
+  isReadAccessDenied,
   useActingContext,
   useApiClient,
 } from '@/shared/api';
@@ -37,7 +38,8 @@ export const useWarehouseStockForecast = (warehouseId: string, productId?: strin
   const client = useApiClient();
   const { organizationId, userId } = useActingContext();
   const session = useSessionQuery();
-  const canRead = organizationId !== undefined && userId !== undefined && !session.isError
+  const isSessionDenied = isReadAccessDenied(session.error);
+  const canRead = organizationId !== undefined && userId !== undefined && !isSessionDenied
     && isPermissionGranted(session.data?.permissions ?? [], PermissionCode.INVENTORY_VIEW, { kind: 'warehouse', warehouseId });
   const { data: clock } = useQuery({ ...createWorldClockQueryOptions(client), enabled: canRead });
   const query = useQuery({
@@ -61,10 +63,10 @@ export const useWarehouseStockForecast = (warehouseId: string, productId?: strin
     refetchOnWindowFocus: true,
   });
 
-  if (session.isError) {
+  if (session.isError && (isSessionDenied || session.data === undefined)) {
     return { data: undefined, error: session.error, isFetching: session.isFetching, refetch: () => void session.refetch() };
   }
-  if (query.isError) {
+  if (query.isError && isReadAccessDenied(query.error)) {
     return { data: undefined, error: query.error, isFetching: query.isFetching, refetch: () => void query.refetch() };
   }
   return query;

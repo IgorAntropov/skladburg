@@ -4,6 +4,10 @@ import type {
 } from 'react';
 
 import { timestampFromMs } from '@bufbuild/protobuf/wkt';
+import {
+  Code,
+  ConnectError,
+} from '@connectrpc/connect';
 import { AccessService } from '@skladburg/contracts/access/v1/access';
 import { ClockService } from '@skladburg/contracts/clock/v1/clock';
 import { inventoryChannel } from '@skladburg/contracts/runtime';
@@ -16,6 +20,7 @@ import {
   act,
   cleanup,
   renderHook,
+  waitFor,
 } from '@testing-library/react';
 import {
   afterEach,
@@ -95,4 +100,47 @@ it('refreshes on the warehouse stock event and when the world crosses local midn
   expect(hook.result.current).toBeUndefined();
   await advance(1_000);
   expect(readForecast).toHaveBeenCalledTimes(3);
+});
+
+it('keeps the mounted forecast on a transient error and hides it when access is denied', async () => {
+  let error: Code | undefined;
+  const runtime = createTestRuntime({
+    routes: (router) => {
+      router.service(AccessService, {
+        getSession: () => ({ permissions: [{ permission: 'inventory_view', warehouseIds: [WAREHOUSE] }] }),
+      });
+      router.service(ClockService, { getWorldClock: () => ({ timeScale: 0, worldTime: timestampFromMs(MIDNIGHT_MS) }) });
+      router.service(WarehouseStockForecastService, {
+        getWarehouseStockForecast: () => {
+          if (error !== undefined) {
+            throw new ConnectError('Forecast unavailable', error);
+          }
+          return { forecast: { observedDays: 28 } };
+        },
+      });
+    },
+  });
+  const client = new QueryClient({ defaultOptions: { queries: { networkMode: 'always', retry: false } } });
+  const wrapper = ({ children }: { children: ReactNode }): ReactElement => (
+    <ApiRuntimeProvider runtime={runtime}>
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    </ApiRuntimeProvider>
+  );
+  const { result } = renderHook(() => useWarehouseStockForecast(WAREHOUSE), { wrapper });
+  await waitFor(() => {
+    expect(result.current.data?.forecast?.observedDays).toBe(28);
+  });
+
+  error = Code.Unavailable;
+  await act(() => invalidateQueriesByChannel(client, inventoryChannel(WAREHOUSE), new Set(['stockChanged'])));
+  await waitFor(() => {
+    expect(result.current.error).toBeInstanceOf(ConnectError);
+  });
+  expect(result.current.data?.forecast?.observedDays).toBe(28);
+
+  error = Code.PermissionDenied;
+  await act(() => invalidateQueriesByChannel(client, inventoryChannel(WAREHOUSE), new Set(['stockChanged'])));
+  await waitFor(() => {
+    expect(result.current.data).toBeUndefined();
+  });
 });

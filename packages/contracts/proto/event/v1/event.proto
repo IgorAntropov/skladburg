@@ -13,6 +13,7 @@ import "support/v1/support_events.proto";
 import "wms/v1/layout_events.proto";
 import "wms/v1/picking_events.proto";
 import "wms/v1/receiving_events.proto";
+import "wms/v1/replenishment_policy_events.proto";
 import "wms/v1/stock_events.proto";
 import "wms/v1/warehouse_equipment_events.proto";
 import "wms/v1/warehouse_sensor_alert_events.proto";
@@ -43,5 +44,6 @@ message Event {
     wms.v1.WarehouseStaffProfilesChanged warehouse_staff_profiles_changed = 25;
     wms.v1.WarehouseEquipmentChanged warehouse_equipment_changed = 26;
     wms.v1.WarehouseSensorAlertsChanged warehouse_sensor_alerts_changed = 27;
+    wms.v1.ReplenishmentPolicyChanged replenishment_policy_changed = 28;
   }
 }

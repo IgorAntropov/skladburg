@@ -5,6 +5,7 @@ const DATABASE_NAME = 'skladburg-demo-engine';
 const STORES_ADDED_AFTER_V13 = [
   'carrierLanes',
   'drivers',
+  'replenishmentPolicies',
   'stockBalances',
   'stockBatches',
   'stockMovements',

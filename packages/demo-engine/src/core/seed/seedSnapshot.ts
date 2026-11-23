@@ -84,6 +84,7 @@ type UnseededTableName
     | 'importJobs'
     | 'payments'
     | 'productLinks'
+    | 'replenishmentPolicies'
     | 'stockBalances'
     | 'stockBatches'
     | 'stockMovements'

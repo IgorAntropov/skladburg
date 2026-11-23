@@ -210,13 +210,14 @@ const WarehouseWorkspaceContent = ({
   const [editingTaskId, setEditingTaskId] = useState<string | undefined>();
   const [isStaffOpen, setIsStaffOpen] = useState(false);
   const [isEditingLayout, setIsEditingLayout] = useState(false);
+  const [isEditingSupply, setIsEditingSupply] = useState(false);
   const [isPolicyOpen, setIsPolicyOpen] = useState(false);
   const [isSceneOpen, setIsSceneOpen] = useState(false);
   const [isForecastOpen, setIsForecastOpen] = useState(false);
   const canOpenScene = workspace.canViewTopology && workspace.topology.data != null && !isReadAccessDenied(workspace.topology.error);
   const hasEditor = editingTaskId !== undefined && workspace.receiving.data?.some(task => task.id === editingTaskId
     && task.status === ReceivingTaskStatus.IN_PROGRESS) === true;
-  const isEditing = hasEditor || isEditingLayout || isEditingYard;
+  const isEditing = hasEditor || isEditingLayout || isEditingSupply || isEditingYard;
   const cells = readCells(workspace.topology.data);
   const productNames = new Map(workspace.receiving.data?.flatMap(task =>
     task.orderLines.map(({ productId, productName }) => [productId, productName] as const)));
@@ -377,6 +378,7 @@ const WarehouseWorkspaceContent = ({
                   aria-expanded={isForecastOpen}
                   className="self-start"
                   data-testid="warehouse-stock-forecast-toggle"
+                  disabled={isEditingSupply}
                   onClick={handleToggleForecast}
                   variant="secondary"
                 >
@@ -385,7 +387,9 @@ const WarehouseWorkspaceContent = ({
                 <div hidden={!isForecastOpen} id={forecastPanelId}>
                   {isForecastOpen && (
                     <WarehousePanelSlot loader={loadWarehouseStockForecast}>
-                      {({ WarehouseStockForecastPanel }) => <WarehouseStockForecastPanel t={t} warehouseId={warehouse.id} />}
+                      {({ WarehouseStockForecastPanel }) => (
+                        <WarehouseStockForecastPanel onEditingSupplyChange={setIsEditingSupply} t={t} warehouseId={warehouse.id} />
+                      )}
                     </WarehousePanelSlot>
                   )}
                 </div>
@@ -510,7 +514,7 @@ const WarehouseWorkspaceContent = ({
           {!isSceneOpen && <TextLink size="sm" to={{ kind: 'section', section: 'warehouse' }}>{t('warehouseWork.back')}</TextLink>}
           <h2 className="text-xl font-semibold wrap-anywhere" translate="no">{warehouse.name}</h2>
         </div>
-        {canOpenScene && (
+        {canOpenScene && !isEditingSupply && (
           <Suspense fallback={null}>
             <WarehouseSceneViewToggle isSceneOpen={isSceneOpen} onOpenChange={setIsSceneOpen} panelId={workPanelId} t={t} />
           </Suspense>

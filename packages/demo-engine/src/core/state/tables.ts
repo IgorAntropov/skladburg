@@ -210,6 +210,7 @@ export interface TableIndexesValue {
   priceLists: 'tenantId';
   productLinks: 'customerOrganizationId';
   products: 'tenantId';
+  replenishmentPolicies: never;
   roles: 'tenantId';
   routeLegs: never;
   salesTerms: never;
@@ -264,6 +265,7 @@ export interface TableRecordsValue {
   priceLists: PriceList;
   productLinks: ProductLinkRecordValue;
   products: Product;
+  replenishmentPolicies: WarehouseStockRecordValue;
   roles: Role;
   routeLegs: RouteLeg;
   salesTerms: SalesTerms;
@@ -374,6 +376,7 @@ export const TABLE_DEFINITIONS: TableDefinitionsValue = {
     serializeProductLink),
   indexKeys: { customerOrganizationId: link => link.customerOrganizationId } },
   products: defineMessageTable(ProductSchema, product => product.id, { tenantId: product => product.tenantId }),
+  replenishmentPolicies: stockRecordTable,
   roles: defineMessageTable(RoleSchema, role => role.id, { tenantId: role => role.tenantId }),
   routeLegs: defineMessageTable(RouteLegSchema, leg => leg.id, {}),
   salesTerms: defineMessageTable(SalesTermsSchema, terms => terms.organizationId, {}),

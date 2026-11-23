@@ -12,6 +12,7 @@ import {
   KeyRound,
   LifeBuoy,
   MessageCircle,
+  PackagePlus,
   ShieldAlert,
   ShieldCheck,
   Truck,
@@ -65,6 +66,8 @@ export const NotificationCategoryIcon = ({ notification }: NotificationCategoryI
       return renderDealIcon(notification.params.value.notice);
     case 'partnerVerified':
       return <ShieldCheck className={ICON_CLASS_NAME} />;
+    case 'replenishmentProposalReady':
+      return <PackagePlus className={ICON_CLASS_NAME} />;
     case 'supportAccess':
       return renderSupportAccessIcon(notification);
     case 'supportReply':

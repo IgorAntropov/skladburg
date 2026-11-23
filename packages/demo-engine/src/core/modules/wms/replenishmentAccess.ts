@@ -14,14 +14,23 @@ interface ReplenishmentPairValue {
   warehouse: Warehouse;
 }
 
+type ReplenishmentPermissionValue
+  = 'auto_order_view' | 'deal_approve' | 'deal_create' | 'deal_view' | 'inventory_view' | 'marketplace_view' | 'warehouse_view';
+
+export const hasReplenishmentPermission = (
+  caller: PermissionCallerValue,
+  permission: ReplenishmentPermissionValue,
+  warehouseId: string | undefined,
+): boolean => caller.permissions.some(grant => grant.permission === permission
+  && (warehouseId === undefined ? grant.isOrganizationWide : isWarehouseInScope(grant, warehouseId)));
+
 export const enforceReplenishmentPermission = (
   errors: IDomainErrors,
   caller: PermissionCallerValue,
-  permission: 'inventory_view' | 'marketplace_view' | 'warehouse_view',
+  permission: ReplenishmentPermissionValue,
   warehouseId: string | undefined,
 ): void => {
-  if (!caller.permissions.some(grant => grant.permission === permission
-    && (warehouseId === undefined ? grant.isOrganizationWide : isWarehouseInScope(grant, warehouseId)))) {
+  if (!hasReplenishmentPermission(caller, permission, warehouseId)) {
     throw errors.permissionDenied(permission, warehouseId);
   }
 };
@@ -30,7 +39,7 @@ export const authorizeReplenishmentPair = (
   reader: IStateReader,
   errors: IDomainErrors,
   caller: PermissionCallerValue,
-  permission: 'auto_order_manage' | 'auto_order_view',
+  permission: 'auto_order_approve' | 'auto_order_manage' | 'auto_order_view',
   request: { productId: string; warehouseId: string },
 ): ReplenishmentPairValue => {
   if (caller.admission.kind !== 'membership') {

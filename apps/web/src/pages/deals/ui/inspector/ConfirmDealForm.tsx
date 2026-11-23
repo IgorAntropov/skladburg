@@ -15,6 +15,9 @@ export const ConfirmDealForm = ({ deal, isCurrentAction, onClose, onRefresh, onU
   const { access, limit } = useDealApprovalAccess(DealService.method.confirmDeal, deal.goodsTotal);
   const query = useDealWarehouseOptions(deal.shipFromCityId);
   const form = useConfirmDealForm({ deal, onRefresh, onUpdated });
+  const warehouses = deal.shipFromWarehouseId !== ''
+    ? query.data?.filter(warehouse => warehouse.id === deal.shipFromWarehouseId)
+    : query.data;
 
   return (
     <DealEditorForm
@@ -22,7 +25,7 @@ export const ConfirmDealForm = ({ deal, isCurrentAction, onClose, onRefresh, onU
       command={form.command}
       isCurrentAction={isCurrentAction}
       isDirty={form.isDirty}
-      isDisabled={deal.goodsTotal === undefined || limit !== undefined || !query.data?.length}
+      isDisabled={deal.goodsTotal === undefined || limit !== undefined || !warehouses?.length}
       label={t('dealInspector.confirm')}
       onClose={onClose}
       onRefresh={onRefresh}
@@ -34,7 +37,7 @@ export const ConfirmDealForm = ({ deal, isCurrentAction, onClose, onRefresh, onU
       <DealWarehouseField
         field={form.getFieldProps('shipFromWarehouseId')}
         label={t('dealInspector.shipFrom')}
-        query={query}
+        query={{ ...query, data: warehouses }}
         t={t}
         testId="deal-confirm-warehouse"
       />

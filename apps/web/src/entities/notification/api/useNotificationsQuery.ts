@@ -10,9 +10,11 @@ import {
 
 import { createNotificationsQueryOptions } from './notificationsQueryOptions';
 
-export const useNotificationsQuery = (): UseQueryResult<ListNotificationsResponse> => {
+export const useNotificationsQuery = (
+  select?: (response: ListNotificationsResponse) => ListNotificationsResponse,
+): UseQueryResult<ListNotificationsResponse> => {
   const client = useApiClient();
   const { organizationId, userId } = useActingContext();
 
-  return useQuery(createNotificationsQueryOptions({ client, organizationId, userId }));
+  return useQuery({ ...createNotificationsQueryOptions({ client, organizationId, userId }), select });
 };

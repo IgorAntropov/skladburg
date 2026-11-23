@@ -92,6 +92,7 @@ import {
 import { WAREHOUSE_SENSOR_SITE } from '../seed/warehouseSensorConfig';
 import {
   createEngineState,
+  ENGINE_SCHEMA_VERSION,
   isCurrentSnapshot,
   type IStateReader,
   type LiveMetaValue,
@@ -165,7 +166,7 @@ const loadSeedSnapshot = async (seed: EngineSeedValue | undefined): Promise<Engi
   return createSeedSnapshotWithTopology(seed);
 };
 
-const MIGRATABLE_SCHEMA_VERSIONS = [15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31];
+const MIN_MIGRATABLE_SCHEMA_VERSION = 15;
 
 const prepareDemoWarehouse = async (options: CreateEngineOptionsValue, snapshot: EngineSnapshotValue): Promise<EngineSnapshotValue> => {
   if (options.isDemoWarehouseEnabled !== true) {
@@ -207,7 +208,8 @@ const loadOrSeedSnapshot = async (
 ): Promise<EngineSnapshotValue> => {
   const stored = await options.storage.load();
 
-  if (stored?.meta.seedVersion === SEED_VERSION && MIGRATABLE_SCHEMA_VERSIONS.includes(stored.schemaVersion)) {
+  if (stored?.meta.seedVersion === SEED_VERSION && Number.isInteger(stored.schemaVersion)
+    && stored.schemaVersion >= MIN_MIGRATABLE_SCHEMA_VERSION && stored.schemaVersion < ENGINE_SCHEMA_VERSION) {
     try {
       const { migrateStoredSnapshot } = await import('./migrateStoredSnapshot');
       const snapshot = await prepareDemoWarehouse(options, await migrateStoredSnapshot(stored, options.demoScenario));

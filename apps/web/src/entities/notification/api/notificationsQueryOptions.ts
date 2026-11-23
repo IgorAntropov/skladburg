@@ -36,7 +36,7 @@ export const createNotificationsQueryOptions = ({
   const isContextComplete = organizationId !== undefined && userId !== undefined;
 
   return queryOptions({
-    meta: createNotificationQueryMeta(userId),
+    meta: createNotificationQueryMeta(organizationId, userId),
     queryFn: isContextComplete
       ? async (): Promise<ListNotificationsResponse> => {
         const { NotificationService } = await import('@skladburg/contracts/notification/v1/notification');

@@ -5,6 +5,7 @@ import type {
 } from 'react';
 
 import { create } from '@bufbuild/protobuf';
+import { AccessService } from '@skladburg/contracts/access/v1/access';
 import {
   ObjectKind,
   ObjectLinkSchema,
@@ -94,7 +95,10 @@ const renderPostedReplicas = (isReady = true): HarnessValue => {
     ],
   })));
   const runtime = {
-    ...createTestRuntime({ routes: router => router.service(NotificationService, { listNotifications: list }) }),
+    ...createTestRuntime({ routes: (router) => {
+      router.service(AccessService, { getSession: () => ({}) });
+      router.service(NotificationService, { listNotifications: list });
+    } }),
     realtime: {
       stop: (): void => undefined,
       subscribe: (channel: string, subscribed: (batch: RealtimeBatchValue) => void): (() => void) => {

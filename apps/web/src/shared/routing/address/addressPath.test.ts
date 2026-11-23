@@ -15,6 +15,7 @@ import { formatAddressPath } from './formatAddressPath';
 import { parseAddressPath } from './parseAddressPath';
 
 const DEAL_ID = '00000000-0000-4000-8000-000000000001';
+const PRODUCT_ID = '00000000-0000-4000-8000-000000000002';
 
 describe('formatAddressPath', () => {
   it('formats home as the root path', () => {
@@ -103,6 +104,24 @@ describe('parseAddressPath listing', () => {
 
   it('writes a listing object as a path in the plural segment', () => {
     expect(formatAddressPath({ kind: 'object', object: { id: DEAL_ID, type: 'listing' } })).toBe(`/listings/${DEAL_ID}`);
+  });
+});
+
+describe('warehouse replenishment address', () => {
+  it('round trips the exact warehouse and product while keeping the warehouse section', () => {
+    const path = `/warehouses/${DEAL_ID}/replenishment/${PRODUCT_ID}`;
+    const address = {
+      kind: 'object', object: { id: DEAL_ID, replenishmentProductId: PRODUCT_ID, type: 'warehouse' },
+    } satisfies AppAddressValue;
+
+    expect(formatAddressPath(address)).toBe(path);
+    expect(parseAddressPath(path)).toEqual(address);
+    expect(getPlacedAddressSection(address)).toBe('warehouse');
+  });
+
+  it.each([`/warehouses/${DEAL_ID}/replenishment/other`, `/warehouses/other/replenishment/${PRODUCT_ID}`,
+    `/deals/${DEAL_ID}/replenishment/${PRODUCT_ID}`])('rejects %s', (path) => {
+    expect(parseAddressPath(path)).toBeUndefined();
   });
 });
 

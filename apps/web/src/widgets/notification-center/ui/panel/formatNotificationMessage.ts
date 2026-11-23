@@ -68,6 +68,8 @@ export const formatNotificationMessage = (
 
       return t('notification.message.partnerVerified', { organizationName, verificationLevel });
     }
+    case 'replenishmentProposalReady':
+      return t('notification.message.replenishmentProposalReady');
     case 'supportAccess':
       return formatSupportAccess(t, formatTime, notification);
     case 'supportReply': {

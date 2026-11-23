@@ -8,14 +8,14 @@ import {
 import { useAssistantName } from '@/entities/assistant';
 import { useAssistantQuietMode } from '@/features/assistant-quiet-mode';
 import { useI18n } from '@/shared/i18n';
+import {
+  createCachedModuleLoader,
+  useChunkLoader,
+} from '@/shared/lib/module-loader';
 
 import type { ReplicaCenterTabValue } from '../../model/replicaTypes';
 
 import { resolveCurrentReplica } from '../../lib/buildNotificationReplica';
-import {
-  formatReplicaText,
-  getReplicaAnnouncement,
-} from '../../lib/formatReplicaText';
 import { useAssistantTexts } from '../../model/useAssistantTexts';
 import { useDigestReplica } from '../../model/useDigestReplica';
 import { useErrorReplicas } from '../../model/useErrorReplicas';
@@ -24,6 +24,8 @@ import { useReplicaQueue } from '../../model/useReplicaQueue';
 import { useSessionEpoch } from '../../model/useSessionEpoch';
 import { ReplicaAnnouncer } from './ReplicaAnnouncer';
 import { ReplicaBubble } from './ReplicaBubble';
+
+const loadReplicaFormatter = createCachedModuleLoader(() => import('../../lib/formatReplicaText'));
 
 export interface AssistantHostProps {
   canCallSupport: boolean;
@@ -36,8 +38,10 @@ export const AssistantHost = ({ canCallSupport, isPanelOpen, onOpenCenter }: Ass
   const assistantName = useAssistantName();
   const { isQuiet } = useAssistantQuietMode();
   const epoch = useSessionEpoch();
-  const { isReady, t } = useAssistantTexts();
+  const { isReady: areTextsReady, t } = useAssistantTexts();
+  const { load: loadFormatter, state: formatter } = useChunkLoader(loadReplicaFormatter);
   const { current, dispatch } = useReplicaQueue(epoch.count);
+  const isReady = areTextsReady && formatter.kind === 'loaded';
 
   useDigestReplica({ dispatch, epoch, isQuiet, isReady });
   const notifications = usePostedReplicas({ dispatch, epochCount: epoch.count, isQuiet, isReady });
@@ -45,8 +49,10 @@ export const AssistantHost = ({ canCallSupport, isPanelOpen, onOpenCenter }: Ass
 
   const replica = resolveCurrentReplica(current?.replica, notifications);
   const hiddenReplicaId = replica === undefined ? current?.replica.id : undefined;
-  const text = t === undefined || replica === undefined ? undefined : formatReplicaText(t, createSectionTranslator, replica);
-  const announcement = text === undefined ? '' : getReplicaAnnouncement(text);
+  const text = t === undefined || replica === undefined || formatter.kind !== 'loaded'
+    ? undefined
+    : formatter.module.formatReplicaText(t, createSectionTranslator, replica);
+  const announcement = text === undefined || formatter.kind !== 'loaded' ? '' : formatter.module.getReplicaAnnouncement(text);
   const isCritical = replica?.importance === 'critical';
   const assertiveText = isCritical ? announcement : '';
   const politeText = isCritical ? '' : announcement;
@@ -69,6 +75,22 @@ export const AssistantHost = ({ canCallSupport, isPanelOpen, onOpenCenter }: Ass
     dispatch({ kind: 'dismiss' });
     onOpenCenter(tab);
   };
+
+  useEffect(() => {
+    loadFormatter();
+  }, [loadFormatter]);
+
+  useEffect(() => {
+    if (formatter.kind !== 'failed') {
+      return undefined;
+    }
+    window.addEventListener('online', loadFormatter);
+    window.addEventListener('focus', loadFormatter);
+    return () => {
+      window.removeEventListener('online', loadFormatter);
+      window.removeEventListener('focus', loadFormatter);
+    };
+  }, [formatter.kind, loadFormatter]);
 
   useEffect(() => {
     if (hiddenReplicaId !== undefined) {

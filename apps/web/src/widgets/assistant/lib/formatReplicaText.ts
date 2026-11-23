@@ -59,6 +59,8 @@ const formatNotification = (
 
       return t('assistant.replica.partnerVerified', { organizationName, verificationLevel });
     }
+    case 'replenishmentProposalReady':
+      return t('assistant.replica.replenishmentProposalReady');
     case 'supportAccess':
       return formatSupportAccess(t, notification);
     case 'supportReply': {

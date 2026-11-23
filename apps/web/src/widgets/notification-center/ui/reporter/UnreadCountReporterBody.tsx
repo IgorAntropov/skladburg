@@ -1,12 +1,13 @@
 import { useEffect } from 'react';
 
-import { useUnreadNotificationCount } from '@/entities/notification';
+import { useVisibleNotificationsQuery } from '@/features/notification-visibility';
 
 import { useReportUnreadCount } from '../../lib/unreadCountSink';
 
 export const UnreadCountReporterBody = (): null => {
-  const { data: unreadCount = 0 } = useUnreadNotificationCount();
+  const { data } = useVisibleNotificationsQuery();
   const reportUnreadCount = useReportUnreadCount();
+  const unreadCount = data?.unreadCount ?? 0;
 
   useEffect(() => {
     reportUnreadCount(unreadCount);

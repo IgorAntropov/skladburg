@@ -6,8 +6,11 @@ export const formatAddressPath = (address: AppAddressValue): string => {
   switch (address.kind) {
     case 'home':
       return '/';
-    case 'object':
-      return `/${OBJECT_ROUTES[address.object.type].segment}/${address.object.id}`;
+    case 'object': {
+      const { id, replenishmentProductId, type } = address.object;
+      const path = `/${OBJECT_ROUTES[type].segment}/${id}`;
+      return type === 'warehouse' && replenishmentProductId !== undefined ? `${path}/replenishment/${replenishmentProductId}` : path;
+    }
     case 'section':
       return `/${address.section}`;
   }

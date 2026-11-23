@@ -4,7 +4,6 @@ import {
   clone,
   create,
 } from '@bufbuild/protobuf';
-import { timestampFromMs } from '@bufbuild/protobuf/wkt';
 import {
   AcceptCounterOfferResponseSchema,
   ConfirmDealResponseSchema,
@@ -12,6 +11,7 @@ import {
   CounterOfferSchema,
   DealSchema,
   DealService,
+  DealSource,
   SubmitDealResponseSchema,
 } from '@skladburg/contracts/deal/v1/deal';
 import { DealNotice } from '@skladburg/contracts/notification/v1/notification';
@@ -25,6 +25,7 @@ import {
   buildCounterLines,
   checkCurrentDealLines,
   checkDealDate,
+  prepareDealSubmission,
 } from './dealCatalog';
 import { runDealCommand } from './dealCommand';
 import { createDealDeadlines } from './dealDeadlines';
@@ -70,6 +71,9 @@ export const createDealNegotiationHandlers = (
     command: 'confirmDeal',
     handle: (transaction, caller, deal) => {
       checkDealApproval(transaction, runtime.errors, caller, deal.goodsTotal, request.goodsTotal);
+      if (deal.source === DealSource.AUTO_ORDER && deal.shipFromWarehouseId !== request.shipFromWarehouseId) {
+        failDealValidation(runtime.errors, 'ship_from_warehouse_id', 'deal.warehouse.unavailable');
+      }
       checkDealDate(runtime, transaction, deal, deal.desiredDate);
       checkCurrentDealLines(runtime, transaction, deal, deal.lines, request.shipFromWarehouseId, availabilityFor);
       const next = clone(DealSchema, deal);
@@ -110,18 +114,7 @@ export const createDealNegotiationHandlers = (
   }),
   submitDeal: (request, context) => runDealCommand(runtime, {
     command: 'submitDeal',
-    handle: (transaction, caller, deal) => {
-      checkDealApproval(transaction, runtime.errors, caller, deal.goodsTotal, request.goodsTotal);
-      checkDealDate(runtime, transaction, deal, deal.desiredDate);
-      checkCurrentDealLines(runtime, transaction, deal, deal.lines, undefined, availabilityFor);
-      const next = clone(DealSchema, deal);
-      if (next.submittedAt !== undefined) {
-        failDealValidation(runtime.errors, 'deal_id', 'deal.lines.mismatch');
-      }
-      next.submittedAt = timestampFromMs(runtime.getWorldTimeMs());
-      next.deadlines = createDealDeadlines(runtime, transaction, next, 'confirmation');
-      return next;
-    },
+    handle: (transaction, caller, deal) => prepareDealSubmission(runtime, transaction, caller, deal, request.goodsTotal, availabilityFor),
     headers: context.requestHeader,
     method: DealService.method.submitDeal,
     notice: DealNotice.RECEIVED,

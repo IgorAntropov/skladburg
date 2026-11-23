@@ -7,7 +7,7 @@ import {
   useState,
 } from 'react';
 
-import { useNotificationsQuery } from '@/entities/notification';
+import { useVisibleNotificationsQuery } from '@/features/notification-visibility';
 import {
   useActingContext,
   useRealtimeChannel,
@@ -34,7 +34,7 @@ export const usePostedReplicas = (
 ): readonly Notification[] | undefined => {
   const realtime = useRealtimeChannel();
   const { userId } = useActingContext();
-  const { data, dataUpdatedAt } = useNotificationsQuery();
+  const { data, dataUpdatedAt } = useVisibleNotificationsQuery();
   const [awaiting, setAwaiting] = useState<readonly AwaitedNotificationValue[]>([]);
   const narratedIdsRef = useRef(new Set<string>());
   const lastEpochCountRef = useRef(epochCount);

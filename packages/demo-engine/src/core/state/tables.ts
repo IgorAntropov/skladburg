@@ -130,6 +130,10 @@ import type {
   WarehouseStockRecordValue,
   WarehouseTopologyRecordValue,
 } from './records';
+import type {
+  ReplenishmentApprovalReceiptValue,
+  ReplenishmentNotificationEpisodeValue,
+} from './replenishmentRecords';
 import type { WarehouseLayoutSessionRecordValue } from './warehouseLayoutSessionRecord';
 import type { WarehouseSensorAlertRecordValue } from './warehouseSensorAlertRecord';
 
@@ -161,6 +165,12 @@ import {
   serializeWarehouseStockRecord,
   serializeWarehouseTopologyRecord,
 } from './records';
+import {
+  parseReplenishmentApprovalReceipt,
+  parseReplenishmentNotificationEpisode,
+  serializeReplenishmentApprovalReceipt,
+  serializeReplenishmentNotificationEpisode,
+} from './replenishmentRecords';
 import {
   parseWarehouseLayoutSessionRecord,
   serializeWarehouseLayoutSessionRecord,
@@ -210,6 +220,8 @@ export interface TableIndexesValue {
   priceLists: 'tenantId';
   productLinks: 'customerOrganizationId';
   products: 'tenantId';
+  replenishmentApprovalReceipts: 'pairKey';
+  replenishmentNotificationEpisodes: never;
   replenishmentPolicies: never;
   roles: 'tenantId';
   routeLegs: never;
@@ -265,6 +277,8 @@ export interface TableRecordsValue {
   priceLists: PriceList;
   productLinks: ProductLinkRecordValue;
   products: Product;
+  replenishmentApprovalReceipts: ReplenishmentApprovalReceiptValue;
+  replenishmentNotificationEpisodes: ReplenishmentNotificationEpisodeValue;
   replenishmentPolicies: WarehouseStockRecordValue;
   roles: Role;
   routeLegs: RouteLeg;
@@ -376,6 +390,11 @@ export const TABLE_DEFINITIONS: TableDefinitionsValue = {
     serializeProductLink),
   indexKeys: { customerOrganizationId: link => link.customerOrganizationId } },
   products: defineMessageTable(ProductSchema, product => product.id, { tenantId: product => product.tenantId }),
+  replenishmentApprovalReceipts: {
+    ...defineRecordTable(parseReplenishmentApprovalReceipt, serializeReplenishmentApprovalReceipt),
+    indexKeys: { pairKey: receipt => receipt.pairKey },
+  },
+  replenishmentNotificationEpisodes: defineRecordTable(parseReplenishmentNotificationEpisode, serializeReplenishmentNotificationEpisode),
   replenishmentPolicies: stockRecordTable,
   roles: defineMessageTable(RoleSchema, role => role.id, { tenantId: role => role.tenantId }),
   routeLegs: defineMessageTable(RouteLegSchema, leg => leg.id, {}),

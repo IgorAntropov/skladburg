@@ -213,7 +213,8 @@ const WarehouseWorkspaceContent = ({
   const [isEditingSupply, setIsEditingSupply] = useState(false);
   const [isPolicyOpen, setIsPolicyOpen] = useState(false);
   const [isSceneOpen, setIsSceneOpen] = useState(false);
-  const [isForecastOpen, setIsForecastOpen] = useState(false);
+  const replenishmentProductId = focus?.replenishmentProductId;
+  const [isForecastOpen, setIsForecastOpen] = useState(replenishmentProductId !== undefined);
   const canOpenScene = workspace.canViewTopology && workspace.topology.data != null && !isReadAccessDenied(workspace.topology.error);
   const hasEditor = editingTaskId !== undefined && workspace.receiving.data?.some(task => task.id === editingTaskId
     && task.status === ReceivingTaskStatus.IN_PROGRESS) === true;
@@ -388,7 +389,12 @@ const WarehouseWorkspaceContent = ({
                   {isForecastOpen && (
                     <WarehousePanelSlot loader={loadWarehouseStockForecast}>
                       {({ WarehouseStockForecastPanel }) => (
-                        <WarehouseStockForecastPanel onEditingSupplyChange={setIsEditingSupply} t={t} warehouseId={warehouse.id} />
+                        <WarehouseStockForecastPanel
+                          onEditingSupplyChange={setIsEditingSupply}
+                          replenishmentProductId={replenishmentProductId}
+                          t={t}
+                          warehouseId={warehouse.id}
+                        />
                       )}
                     </WarehousePanelSlot>
                   )}
@@ -503,7 +509,9 @@ const WarehouseWorkspaceContent = ({
   const isCell = focus?.type === 'cell';
   const isUnit = focus?.type === 'handling_unit';
   const isMorningYard = demoScenario?.current === WAREHOUSE_YARD_MORNING && warehouse.id === WAREHOUSE_YARD_MORNING_WAREHOUSE_ID;
-  const detailTabId = isUnit || (isCell && workspace.canViewInventory) ? 'stock' : isCell ? 'addresses' : undefined;
+  const detailTabId = isUnit || ((isCell || replenishmentProductId !== undefined) && workspace.canViewInventory)
+    ? 'stock'
+    : isCell ? 'addresses' : undefined;
   const defaultTabId = detailTabId ?? (isMorningYard ? 'yard' : undefined);
   const cellLabel = isCell ? cells.get(focus.id) : undefined;
 
@@ -647,7 +655,7 @@ export const WarehouseWorkspace = ({ focus, renderLayout, warehouse }: Warehouse
         dockChoice={dockChoice}
         focus={focus}
         isEditingYard={isEditingYard}
-        key={focusId}
+        key={focus?.replenishmentProductId === undefined ? focusId : `${focus.id}:${focus.replenishmentProductId}`}
         onCellSelect={handleCellSelect}
         onConsumeDockChoice={handleConsumeDockChoice}
         onDragOptionsChange={handleDragOptionsChange}

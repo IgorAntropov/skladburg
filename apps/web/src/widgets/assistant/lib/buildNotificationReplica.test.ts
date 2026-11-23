@@ -23,6 +23,7 @@ import {
 } from './buildNotificationReplica';
 
 const SITE_ID = '00000000-0000-4000-8000-000000000002';
+const PRODUCT_ID = '00000000-0000-4000-8000-000000000003';
 
 const createSiteLink = (): ReturnType<typeof create<typeof ObjectLinkSchema>> => {
   const ref = create(ObjectRefSchema, { id: SITE_ID, kind: ObjectKind.SITE });
@@ -61,6 +62,19 @@ describe('buildNotificationReplica', () => {
     expect(replica.links[0]?.isFocusRequested).toBe(true);
     expect(replica.links[0]?.address).toEqual({ kind: 'object', object: { id: SITE_ID, type: 'site' } });
     expect(replica.centerAction).toBeUndefined();
+  });
+
+  it('drops a proposal replica when its notification leaves the current visible list', () => {
+    const notification = create(NotificationSchema, {
+      id: 'replenishment-1',
+      kind: NotificationKind.REPLENISHMENT_PROPOSAL_READY,
+      params: { case: 'replenishmentProposalReady', value: { productId: PRODUCT_ID, warehouseId: SITE_ID } },
+    });
+    const replica = buildNotificationReplica(notification);
+
+    expect(replica.links[0]?.kind).toBe('replenishment');
+    expect(resolveCurrentReplica(replica, [notification])).toEqual(replica);
+    expect(resolveCurrentReplica(replica, [])).toBeUndefined();
   });
 
   it('offers to open the chat for a support reply', () => {

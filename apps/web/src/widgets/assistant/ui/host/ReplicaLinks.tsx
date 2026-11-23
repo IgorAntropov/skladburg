@@ -25,6 +25,7 @@ const LINK_LABEL_KEYS = {
   map: 'assistant.link.map',
   open: 'assistant.link.open',
   organization: 'assistant.link.organization',
+  replenishment: 'assistant.link.open',
 } as const;
 
 const CENTER_ACTIONS = {

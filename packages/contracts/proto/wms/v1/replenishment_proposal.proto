@@ -23,6 +23,7 @@ enum ReplenishmentProposalState {
   REPLENISHMENT_PROPOSAL_STATE_STOCK_SUFFICIENT = 9;
   REPLENISHMENT_PROPOSAL_STATE_BUDGET_EXCEEDED = 10;
   REPLENISHMENT_PROPOSAL_STATE_READY = 11;
+  REPLENISHMENT_PROPOSAL_STATE_ORDER_PENDING = 12;
 }
 
 enum ReplenishmentSupplierSource {
@@ -78,6 +79,7 @@ message ReplenishmentProposal {
   google.protobuf.Timestamp as_of = 20;
   string time_zone = 21;
   google.protobuf.Timestamp next_refresh_at = 22;
+  optional string active_deal_id = 23;
 }
 
 message GetReplenishmentProposalRequest {
@@ -89,9 +91,27 @@ message GetReplenishmentProposalResponse {
   ReplenishmentProposal proposal = 1;
 }
 
+message ApproveReplenishmentProposalRequest {
+  string warehouse_id = 1 [(buf.validate.field).string.uuid = true];
+  string product_id = 2 [(buf.validate.field).string.uuid = true];
+  string calculation_token = 3 [(buf.validate.field).string.len = 64];
+  common.v1.Money expected_total = 4 [(buf.validate.field).required = true];
+  string idempotency_key = 5 [(buf.validate.field).string.uuid = true];
+}
+
+message ApproveReplenishmentProposalResponse {
+  string deal_id = 1;
+}
+
 service ReplenishmentProposalService {
   rpc GetReplenishmentProposal(GetReplenishmentProposalRequest) returns (GetReplenishmentProposalResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (common.v1.access).permission.name = "auto_order_view";
+  }
+  rpc ApproveReplenishmentProposal(ApproveReplenishmentProposalRequest) returns (ApproveReplenishmentProposalResponse) {
+    option (common.v1.access).permission = {
+      name: "auto_order_approve"
+      limit_field: "expected_total"
+    };
   }
 }

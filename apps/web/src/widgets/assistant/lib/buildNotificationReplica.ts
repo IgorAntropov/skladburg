@@ -21,18 +21,19 @@ export const buildNotificationReplica = (notification: Notification): ReplicaVal
   centerAction: notification.params.case === 'supportReply' ? 'openChat' : undefined,
   id: `notification:${notification.id}`,
   importance: IMPORTANCE_BY_NOTIFICATION_IMPORTANCE[notification.importance],
-  links: resolveNotificationLinks(notification.links),
+  links: resolveNotificationLinks(notification.links, notification.params),
 });
 
 export const resolveCurrentReplica = (
   replica: ReplicaValue | undefined,
   notifications: readonly Notification[] | undefined,
 ): ReplicaValue | undefined => {
-  if (replica?.body.kind !== 'notification' || replica.body.notification.params.case !== 'warehouseSensorAlert') {
+  const notification = replica?.body.kind === 'notification' ? replica.body.notification : undefined;
+  const paramsCase = notification?.params.case;
+  if (paramsCase !== 'warehouseSensorAlert' && paramsCase !== 'replenishmentProposalReady') {
     return replica;
   }
 
-  const { id } = replica.body.notification;
-  const current = notifications?.find(notification => notification.id === id);
-  return current?.params.case === 'warehouseSensorAlert' ? buildNotificationReplica(current) : undefined;
+  const current = notifications?.find(candidate => candidate.id === notification?.id);
+  return current?.params.case === paramsCase ? buildNotificationReplica(current) : undefined;
 };

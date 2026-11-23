@@ -7,7 +7,7 @@ import { expect } from '@playwright/test';
 
 import { expectNoAxeViolations } from '../fixtures/axe.ts';
 
-export type NotificationLinkValue = 'map' | 'open' | 'organization';
+export type NotificationLinkValue = 'map' | 'open' | 'organization' | 'replenishment';
 
 export interface NotificationRobotValue {
   close: () => Promise<void>;

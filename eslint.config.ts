@@ -92,7 +92,9 @@ const lazyWarehouseSupplyPolicyFiles = [
   'apps/web/src/pages/warehouse/ui/workspace/WarehouseReplenishmentPolicyValues.tsx',
 ];
 const lazyWarehouseReplenishmentProposalFiles = [
+  'apps/web/src/pages/warehouse/api/useApproveReplenishmentProposal.ts',
   'apps/web/src/pages/warehouse/api/useReplenishmentProposal.ts',
+  'apps/web/src/pages/warehouse/ui/workspace/WarehouseReplenishmentApproval.tsx',
   'apps/web/src/pages/warehouse/ui/workspace/WarehouseReplenishmentProposal.tsx',
 ];
 const lazyWarehouseYardDispatchFormFiles = [
@@ -532,7 +534,7 @@ const warehouseSupplyPolicyChunkLazyRestriction: LazyModuleRestrictionValue = {
 };
 const warehouseReplenishmentProposalChunkLazyRestriction: LazyModuleRestrictionValue = {
   moduleLabel: 'the warehouse replenishment proposal chunk',
-  regex: '(^|/)(WarehouseReplenishmentProposal|useReplenishmentProposal)(\\.[^/]+)?$',
+  regex: '(^|/)(WarehouseReplenishment(?:Approval|Proposal)|use(?:Approve)?ReplenishmentProposal)(\\.[^/]+)?$',
 };
 const warehouseYardDispatchChunkLazyRestriction: LazyModuleRestrictionValue = {
   moduleLabel: 'the warehouse yard dispatch chunk',

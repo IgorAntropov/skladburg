@@ -1,11 +1,12 @@
 import type { ObjectLink } from '@skladburg/contracts/common/v1/object_link';
+import type { Notification } from '@skladburg/contracts/notification/v1/notification';
 
 import type { AppAddressValue } from '@/shared/routing';
 
 import { isCameraLink } from './isCameraLink';
 import { toObjectAddress } from './toObjectAddress';
 
-export type NotificationLinkKind = 'map' | 'open' | 'organization';
+export type NotificationLinkKind = 'map' | 'open' | 'organization' | 'replenishment';
 
 export interface ResolvedNotificationLinkValue {
   address: AppAddressValue;
@@ -24,7 +25,19 @@ const resolveKind = (address: AppAddressValue, link: ObjectLink): NotificationLi
   return isCameraLink(link) ? 'map' : 'open';
 };
 
-export const resolveNotificationLinks = (links: readonly ObjectLink[]): ResolvedNotificationLinkValue[] => {
+export const resolveNotificationLinks = (
+  links: readonly ObjectLink[], params?: Notification['params'],
+): ResolvedNotificationLinkValue[] => {
+  if (params?.case === 'replenishmentProposalReady') {
+    const { productId, warehouseId } = params.value;
+    return [{
+      address: { kind: 'object', object: { id: warehouseId, replenishmentProductId: productId, type: 'warehouse' } },
+      id: `replenishment:${warehouseId}:${productId}`,
+      isFocusRequested: false,
+      kind: 'replenishment',
+    }];
+  }
+
   const resolved: ResolvedNotificationLinkValue[] = [];
   const usedKinds = new Set<NotificationLinkKind>();
 

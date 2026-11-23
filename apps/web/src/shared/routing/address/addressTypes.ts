@@ -34,5 +34,6 @@ export type AppAddressValue
 
 export interface ObjectRefValue {
   id: string;
+  replenishmentProductId?: string | undefined;
   type: ObjectTypeValue;
 }

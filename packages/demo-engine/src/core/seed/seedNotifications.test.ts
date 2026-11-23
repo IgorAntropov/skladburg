@@ -64,6 +64,11 @@ const ALLOWED_SENSOR_ALERT_FIELDS: ReadonlySet<string> = new Set([
   'zoneId',
 ]);
 
+const ALLOWED_FIELDS_BY_MESSAGE = new Map<string, ReadonlySet<string>>([
+  ['ReplenishmentProposalReadyParams', new Set(['productId', 'warehouseId'])],
+  ['WarehouseSensorAlert', ALLOWED_SENSOR_ALERT_FIELDS],
+]);
+
 const createSeedReader = (): IStateReader => createEngineState(createSeedSnapshot()).read;
 
 const listParamMessageFields = (): { fieldNames: string[]; messageName: string }[] => {
@@ -288,7 +293,7 @@ describe('createSeedNotifications', () => {
     expect(messages.length).toBeGreaterThanOrEqual(3);
 
     for (const { fieldNames, messageName } of messages) {
-      const allowedFields = messageName === 'WarehouseSensorAlert' ? ALLOWED_SENSOR_ALERT_FIELDS : ALLOWED_PARAM_FIELDS;
+      const allowedFields = ALLOWED_FIELDS_BY_MESSAGE.get(messageName) ?? ALLOWED_PARAM_FIELDS;
       fieldNames.forEach((fieldName) => {
         expect(allowedFields.has(fieldName), `${messageName}.${fieldName}`).toBe(true);
       });

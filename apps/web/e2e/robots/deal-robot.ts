@@ -18,7 +18,7 @@ const TAB_IDS = ['mine', 'active', 'closed'] as const;
 interface DealRobotValue {
   acceptCounterOffer: () => Promise<void>;
   choosePickup: () => Promise<void>;
-  confirm: (warehouseId: string) => Promise<void>;
+  confirm: (warehouseId: string, isOnlyWarehouse?: boolean) => Promise<void>;
   createDraft: (warehouseId: string, quantity: string, desiredDate?: string) => Promise<string>;
   discardCancellation: () => Promise<void>;
   expectCancellationReason: (reason: string) => Promise<void>;
@@ -64,9 +64,15 @@ export const createDealRobot = (page: Page): DealRobotValue => {
       await delivery.locator('select').selectOption(String(DeliveryMethod.CUSTOMER));
       await delivery.getByTestId('deal-delivery-submit').click();
     },
-    async confirm(warehouseId: string): Promise<void> {
+    async confirm(warehouseId: string, isOnlyWarehouse = false): Promise<void> {
       await inspector.getByTestId('deal-confirm').click();
-      await inspector.getByTestId('deal-confirm-warehouse').locator('select').selectOption(warehouseId);
+      const warehouses = inspector.getByTestId('deal-confirm-warehouse').locator('select');
+      if (isOnlyWarehouse) {
+        const choices = warehouses.locator('option:not([value=""])');
+        await expect(choices).toHaveCount(1);
+        await expect(choices).toHaveAttribute('value', warehouseId);
+      }
+      await warehouses.selectOption(warehouseId);
       await inspector.getByTestId('deal-confirm-submit').click();
     },
     async createDraft(warehouseId: string, quantity: string, desiredDate = DRAFT_DATE): Promise<string> {

@@ -4,11 +4,15 @@ import type {
 } from '@/shared/i18n';
 
 export const replenishmentProposalMessages = {
+  'proposal.approvalLimit': 'Полная сумма выше лимита подтверждения автозаказа. Доступно до {limit}.',
+  'proposal.approve': 'Подтвердить и отправить',
+  'proposal.approving': 'Отправляем заказ…',
   'proposal.arrival': 'Ожидаемая доставка',
   'proposal.available': 'Доступный остаток',
   'proposal.budget': 'Бюджет заказа',
   'proposal.budgetExceeded': 'Предложение превышает бюджет заказа.',
   'proposal.close': 'Закрыть',
+  'proposal.dealLimit': 'Стоимость товара выше лимита согласования сделки. Доступно до {limit}.',
   'proposal.delivery': 'Доставка',
   'proposal.deliveryQuoteRequired': 'Нужна котировка перевозки для этой партии.',
   'proposal.excess': 'Сверх целевого запаса',
@@ -21,7 +25,9 @@ export const replenishmentProposalMessages = {
   'proposal.minimumWarning': 'Объём увеличен до минимальной партии поставщика.',
   'proposal.needed': 'Нужно до цели',
   'proposal.noPolicy': 'Сохрани политику снабжения для этого товара, чтобы получить предложение.',
+  'proposal.openDeal': 'Открыть сделку',
   'proposal.order': 'Предлагаемая партия',
+  'proposal.orderPending': 'Автозаказ по этому товару уже отправлен.',
   'proposal.pendingReceipt': 'По товару идёт приёмка. В расчёт вошёл подтверждённый остаток.',
   'proposal.position': 'Запас с учётом поставок',
   'proposal.preferredCarrier': 'Предпочтительный перевозчик',
@@ -44,6 +50,7 @@ export const replenishmentProposalMessages = {
   'proposal.supplierRequired':
     'Для расчёта нужна связанная позиция поставщика. Если связанных поставщиков несколько, выбери одного в политике снабжения.',
   'proposal.target': 'Целевой запас',
+  'proposal.termsChanged': 'Условия изменились. Проверь обновлённое предложение перед отправкой.',
   'proposal.title': 'Предложение автозаказа',
   'proposal.total': 'Всего с доставкой',
   'proposal.unavailable': 'Предложение автозаказа недоступно.',

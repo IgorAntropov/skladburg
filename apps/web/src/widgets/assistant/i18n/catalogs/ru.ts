@@ -80,6 +80,7 @@ export const catalog = {
     other: 'Ещё {count} новых — в центре уведомлений',
   },
   'assistant.replica.partnerVerified': 'Компанию «{organizationName}» проверили, теперь у неё уровень {verificationLevel}',
+  'assistant.replica.replenishmentProposalReady': 'Готово предложение автозаказа',
   'assistant.replica.supportAccessRequested': 'Поддержка просит доступ к данным компании по обращению №\u00a0{ticketNumber}',
   'assistant.replica.supportEmergencyAccessStarted': 'Поддержка включила экстренный доступ к данным компании: {staff}',
   'assistant.replica.supportReply': 'Поддержка ответила на ваше обращение №\u00a0{ticketNumber}',

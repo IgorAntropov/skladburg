@@ -1,8 +1,12 @@
 import type { CalendarDate } from '@skladburg/contracts/common/v1/date';
 import type { Money } from '@skladburg/contracts/common/v1/money';
 import type { ReplenishmentProposal } from '@skladburg/contracts/wms/v1/replenishment_proposal';
-import type { ReactElement } from 'react';
+import type {
+  ReactElement,
+  ReactNode,
+} from 'react';
 
+import { PermissionCode } from '@skladburg/contracts/access/v1/permission';
 import { DeliveryMethod } from '@skladburg/contracts/catalog/v1/showcase';
 import {
   ReplenishmentProposalState,
@@ -13,14 +17,18 @@ import {
   useEffect,
   useId,
   useRef,
+  useState,
 } from 'react';
 
+import { useCan } from '@/entities/session';
 import { isReadAccessDenied } from '@/shared/api';
 import { useI18n } from '@/shared/i18n';
 import { formatMoney } from '@/shared/lib/money';
 import {
   Button,
   Skeleton,
+  TextLink,
+  useFocusHandoff,
   WidgetStates,
 } from '@/shared/ui';
 
@@ -31,11 +39,15 @@ import { useReplenishmentProposal } from '../../api/useReplenishmentProposal';
 import { replenishmentProposalMessages } from '../../i18n/replenishmentProposalRu';
 import { warehouseStockForecastMessages } from '../../i18n/warehouseStockForecastRu';
 import { formatForecastQuantity } from '../../model/formatForecastValue';
+import { WarehouseReplenishmentApproval } from './WarehouseReplenishmentApproval';
 
-type MessageKeyValue = Exclude<Parameters<ReplenishmentProposalTranslate>[0], 'proposal.routeValue'>;
+type MessageKeyValue = Exclude<Parameters<ReplenishmentProposalTranslate>[0],
+  'proposal.approvalLimit' | 'proposal.dealLimit' | 'proposal.routeValue'>;
 
 interface ProposalDetailsProps {
+  action: ReactNode;
   proposal: ReplenishmentProposal;
+  state: ReplenishmentProposalState;
   t: ReplenishmentProposalTranslate;
   warehouseText: WarehouseWorkTranslate;
 }
@@ -43,6 +55,11 @@ interface ProposalDetailsProps {
 interface ProposalFactValue {
   display: string;
   raw: string;
+}
+
+interface ProposalReceiptValue {
+  dealId: string;
+  token: string;
 }
 
 interface ProposalRowsProps {
@@ -71,6 +88,7 @@ const STATES = {
   [ReplenishmentProposalState.INSUFFICIENT_HISTORY]: { id: 'insufficient-history', label: 'proposal.insufficientHistory' },
   [ReplenishmentProposalState.INSUFFICIENT_SUPPLY]: { id: 'insufficient-supply', label: 'proposal.insufficientSupply' },
   [ReplenishmentProposalState.NO_POLICY]: { id: 'no-policy', label: 'proposal.noPolicy' },
+  [ReplenishmentProposalState.ORDER_PENDING]: { id: 'order-pending', label: 'proposal.orderPending' },
   [ReplenishmentProposalState.QUOTE_UNAVAILABLE]: { id: 'quote-unavailable', label: 'proposal.quoteUnavailable' },
   [ReplenishmentProposalState.READY]: { id: 'ready', label: 'proposal.ready' },
   [ReplenishmentProposalState.STOCK_SUFFICIENT]: { id: 'stock-sufficient', label: 'proposal.stockSufficient' },
@@ -119,10 +137,10 @@ const ProposalRows = ({ isEmphasized = false, rows, t }: ProposalRowsProps): Rea
   </dl>
 );
 
-const ProposalDetails = ({ proposal, t, warehouseText }: ProposalDetailsProps): ReactElement => {
+const ProposalDetails = ({ action, proposal, state, t, warehouseText }: ProposalDetailsProps): ReactElement => {
   const { createSectionTranslator, formatCalendarDate, locale } = useI18n();
   const text = createSectionTranslator(warehouseStockForecastMessages);
-  const { offer, orderQuantityBase, state } = proposal;
+  const { offer, orderQuantityBase } = proposal;
   const quote = offer?.quote;
   const stateText = readProposalState(state);
   const source = offer === undefined ? undefined : SOURCES.get(offer.supplierSource);
@@ -175,6 +193,7 @@ const ProposalDetails = ({ proposal, t, warehouseText }: ProposalDetailsProps): 
           ))}
         </ul>
       )}
+      {action}
       {stockRows.some(row => row.value !== undefined) && (
         <div className="min-w-0">
           <h4 className="text-sm font-semibold">{t('proposal.stock')}</h4>
@@ -199,23 +218,81 @@ export const WarehouseReplenishmentProposal = ({
   const { createSectionTranslator, t: baseText } = useI18n();
   const t = createSectionTranslator(replenishmentProposalMessages);
   const query = useReplenishmentProposal(warehouseId, productId);
+  const canViewDeal = useCan(PermissionCode.DEAL_VIEW, { kind: 'organization' });
+  const { ref: dealLinkRef, requestFocus: focusDealLink } = useFocusHandoff<HTMLAnchorElement>('warehouse-replenishment-deal');
   const headingId = useId();
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const [receipt, setReceipt] = useState<ProposalReceiptValue>();
+  const [hasTermsChanged, setHasTermsChanged] = useState(false);
   const proposal = query.data?.proposal;
   const source = proposal?.offer?.supplierSource;
   const token = proposal?.calculationToken;
+  const quote = proposal?.offer?.quote;
+  const total = quote?.total;
+  const goodsTotal = quote?.goodsTotal;
+  const dealId = proposal?.activeDealId ?? (receipt?.token === token ? receipt?.dealId : undefined);
+  const state = dealId === undefined ? proposal?.state : ReplenishmentProposalState.ORDER_PENDING;
+  const canShowApproval = proposal?.state === ReplenishmentProposalState.READY && token !== undefined && token !== ''
+    && total !== undefined && goodsTotal !== undefined && dealId === undefined;
+
+  const handleApproved = (approvedDealId: string): void => {
+    if (token !== undefined) {
+      setReceipt({ dealId: approvedDealId, token });
+    }
+    if (canViewDeal) {
+      focusDealLink();
+    }
+    setHasTermsChanged(false);
+    query.refetch();
+  };
+
+  const handleTermsChanged = (): void => {
+    headingRef.current?.focus();
+    setHasTermsChanged(true);
+    query.refetch();
+  };
+
   useEffect(() => {
     headingRef.current?.focus({ preventScroll: true });
   }, []);
+
+  const action = (
+    <>
+      {hasTermsChanged && dealId === undefined && <p role="status">{t('proposal.termsChanged')}</p>}
+      {canViewDeal && dealId !== undefined && (
+        <TextLink
+          data-testid="warehouse-replenishment-proposal-deal"
+          ref={dealLinkRef}
+          to={{ kind: 'object', object: { id: dealId, type: 'deal' } }}
+        >
+          {t('proposal.openDeal')}
+        </TextLink>
+      )}
+      {canShowApproval && (
+        <WarehouseReplenishmentApproval
+          calculationToken={token}
+          goodsTotal={goodsTotal}
+          isRefreshing={query.isFetching}
+          key={token}
+          onApproved={handleApproved}
+          onTermsChanged={handleTermsChanged}
+          productId={productId}
+          t={t}
+          total={total}
+          warehouseId={warehouseId}
+        />
+      )}
+    </>
+  );
 
   return (
     <section
       aria-labelledby={headingId}
       className="flex min-w-0 flex-col gap-3 rounded-control border border-line bg-panel-solid p-3"
       data-source={source === undefined ? undefined : SOURCES.get(source)?.id}
-      data-state={proposal === undefined ? undefined : readProposalState(proposal.state).id}
+      data-state={state === undefined ? undefined : readProposalState(state).id}
       data-testid="warehouse-replenishment-proposal"
-      data-token={token === '' ? undefined : token}
+      data-token={token === '' || state === ReplenishmentProposalState.ORDER_PENDING ? undefined : token}
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
@@ -239,7 +316,7 @@ export const WarehouseReplenishmentProposal = ({
             >
               {({ proposal: result }) => result === undefined
                 ? null
-                : <ProposalDetails proposal={result} t={t} warehouseText={warehouseText} />}
+                : <ProposalDetails action={action} proposal={result} state={state ?? result.state} t={t} warehouseText={warehouseText} />}
             </WidgetStates>
           )}
     </section>

@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react';
 
 import {
+  useEffect,
   useId,
   useState,
 } from 'react';
@@ -25,6 +26,7 @@ import { useCanViewReplenishmentProposal } from '../../api/useCanViewReplenishme
 import { replenishmentProposalMessages } from '../../i18n/replenishmentProposalRu';
 
 interface WarehouseReplenishmentProposalSlotProps {
+  isInitiallyOpen: boolean;
   productId: string;
   productName: string;
   t: WarehouseWorkTranslate;
@@ -34,14 +36,14 @@ interface WarehouseReplenishmentProposalSlotProps {
 const loadProposal = createCachedModuleLoader(() => import('./WarehouseReplenishmentProposal'));
 
 export const WarehouseReplenishmentProposalSlot = ({
-  productId, productName, t: warehouseText, warehouseId,
+  isInitiallyOpen, productId, productName, t: warehouseText, warehouseId,
 }: WarehouseReplenishmentProposalSlotProps): null | ReactElement => {
   const { createSectionTranslator, t: baseText } = useI18n();
   const t = createSectionTranslator(replenishmentProposalMessages);
   const canRead = useCanViewReplenishmentProposal(warehouseId);
   const { load, state } = useChunkLoader(loadProposal);
   const { ref: buttonRef, requestFocus } = useFocusHandoff<HTMLButtonElement>('warehouse-replenishment-proposal');
-  const [isOpen, setIsOpen] = useState(false);
+  const [isOpen, setIsOpen] = useState(isInitiallyOpen);
   const panelId = useId();
 
   const handleOpen = (): void => {
@@ -53,6 +55,12 @@ export const WarehouseReplenishmentProposalSlot = ({
     setIsOpen(false);
     requestFocus();
   };
+
+  useEffect(() => {
+    if (canRead && isInitiallyOpen) {
+      load();
+    }
+  }, [canRead, isInitiallyOpen, load]);
 
   if (!canRead) {
     return null;

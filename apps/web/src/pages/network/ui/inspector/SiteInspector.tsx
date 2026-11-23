@@ -9,9 +9,12 @@ import type {
 
 import { SideBadge } from '@/entities/organization';
 import { useI18n } from '@/shared/i18n';
+import { createCachedModuleLoader } from '@/shared/lib/module-loader';
 import { AddressLink } from '@/shared/routing';
+import { Skeleton } from '@/shared/ui';
 
 import { formatCityTimeZone } from '../../lib/formatCityTimeZone';
+import { NetworkChunkSlot } from '../NetworkChunkSlot';
 import { InspectorOwnBadge } from './InspectorOwnBadge';
 import { InspectorProperty } from './InspectorProperty';
 import {
@@ -26,6 +29,8 @@ interface SiteInspectorProps {
   city: NetworkMapCityValue;
   site: NetworkMapSiteValue;
 }
+
+const loadCoverage = createCachedModuleLoader(() => import('./SiteStockCoverage'));
 
 export const SiteInspector = ({ city, site }: SiteInspectorProps): ReactElement => {
   const { t } = useI18n();
@@ -62,6 +67,11 @@ export const SiteInspector = ({ city, site }: SiteInspectorProps): ReactElement 
         <InspectorProperty label={t('network.inspector.timeZone')}>{timeZoneLabel}</InspectorProperty>
         {site.isOwn && <OwnSiteAddress warehouseId={site.id} />}
       </dl>
+      {site.isOwn && (
+        <NetworkChunkSlot loader={loadCoverage} loadingLabel={t('network.inspector.loading')} skeleton={<Skeleton className="h-5 w-32" />}>
+          {({ SiteStockCoverage }) => <SiteStockCoverage site={site} />}
+        </NetworkChunkSlot>
+      )}
       <div className="flex flex-wrap gap-2 empty:hidden">
         {site.isOwn && <OpenWarehouseButton warehouseId={site.id} />}
         <ShowOnMapButton objectId={site.id} />

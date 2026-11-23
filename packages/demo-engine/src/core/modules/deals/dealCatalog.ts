@@ -17,11 +17,19 @@ import {
   clone,
   create,
 } from '@bufbuild/protobuf';
+import { timestampFromMs } from '@bufbuild/protobuf/wkt';
 import { AvailabilityStatus } from '@skladburg/contracts/catalog/v1/catalog';
 import { EntityKind } from '@skladburg/contracts/common/v1/entity';
-import { DealLineSchema } from '@skladburg/contracts/deal/v1/deal';
+import {
+  DealLineSchema,
+  DealSchema,
+} from '@skladburg/contracts/deal/v1/deal';
 
-import type { IStateReader } from '../../state/index';
+import type { PermissionCallerValue } from '../../access/index';
+import type {
+  IStateReader,
+  IStateTransaction,
+} from '../../state/index';
 import type { IModuleRuntime } from '../moduleRuntime';
 
 import {
@@ -41,6 +49,8 @@ import {
   resolveTier,
 } from '../catalog/index';
 import { findInterWarehouseRoutes } from '../network/index';
+import { checkDealApproval } from './dealAccess';
+import { createDealDeadlines } from './dealDeadlines';
 import { snapshotProduct } from './dealProducts';
 import {
   checkDealInteger,
@@ -267,4 +277,24 @@ export const quoteDealDelivery = (
     return failDealValidation(runtime.errors, 'ship_from_city_id', 'deal.warehouse.unavailable');
   }
   return quote.isSupplierDelivery ? rub(checkDealInteger(runtime.errors, quote.deliveryPriceMinor, 'delivery_total')) : undefined;
+};
+
+export const prepareDealSubmission = (
+  runtime: IModuleRuntime,
+  transaction: IStateTransaction,
+  caller: PermissionCallerValue,
+  deal: Deal,
+  confirmed: Money | undefined,
+  availabilityFor: DealAvailabilityValue | undefined,
+): Deal => {
+  checkDealApproval(transaction, runtime.errors, caller, deal.goodsTotal, confirmed);
+  checkDealDate(runtime, transaction, deal, deal.desiredDate);
+  checkCurrentDealLines(runtime, transaction, deal, deal.lines, undefined, availabilityFor);
+  const next = clone(DealSchema, deal);
+  if (next.submittedAt !== undefined) {
+    failDealValidation(runtime.errors, 'deal_id', 'deal.lines.mismatch');
+  }
+  next.submittedAt = timestampFromMs(transaction.worldTimeMs);
+  next.deadlines = createDealDeadlines(runtime, transaction, next, 'confirmation');
+  return next;
 };

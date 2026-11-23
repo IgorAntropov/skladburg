@@ -48,10 +48,10 @@ import { createEngineWorkerRobot } from './robots/engine-worker-robot.ts';
 import { createPersonaRobot } from './robots/persona-robot.ts';
 import { createSceneRobot } from './robots/scene-robot.ts';
 import {
-  readYardPolicySaveGate,
-  releaseYardPolicySave,
-  setupYardPolicySaveGate,
-} from './robots/yard-policy-save-gate.ts';
+  readWorkerRequestGate,
+  releaseWorkerRequest,
+  setupWorkerRequestGate,
+} from './robots/worker-request-gate.ts';
 
 const WAREHOUSE = { warehouseId: YARD_POLICY_QUEUE.warehouseId };
 const HASH = toObjectHash(toWarehouseRoute(WAREHOUSE.warehouseId));
@@ -108,7 +108,7 @@ test('keeps a stale draft for comparison and confirms loading current weights', 
   await context.addInitScript({ content: createStoreSystemThemeScript() });
   const colleague = await context.newPage();
   await colleague.setViewportSize(PHONE_VIEWPORT);
-  await setupYardPolicySaveGate(colleague);
+  await setupWorkerRequestGate(colleague, '/wms.v1.YardQueuePolicyService/SaveYardQueuePolicy');
   const pageScene = createSceneRobot(page);
   const colleagueScene = createSceneRobot(colleague);
   pageScene.watchSceneChunkRequests();
@@ -134,7 +134,7 @@ test('keeps a stale draft for comparison and confirms loading current weights', 
   const discard = editor.getByTestId('yard-queue-policy-discard');
   const stay = discard.getByTestId('yard-queue-policy-discard-stay');
   const leave = discard.getByTestId('yard-queue-policy-discard-leave');
-  const gate = await readYardPolicySaveGate(colleague);
+  const gate = await readWorkerRequestGate(colleague);
 
   for (const invalid of ['', '1.5', '-1', '101']) {
     await draftWeight.fill(invalid);
@@ -157,7 +157,7 @@ test('keeps a stale draft for comparison and confirms loading current weights', 
     'explicit-urgency': '37',
     'resource-availability': '13',
   });
-  await releaseYardPolicySave(gate);
+  await releaseWorkerRequest(gate);
   await expect.poll(() => gate.evaluate(state => state.status)).toBe(409);
 
   await compare.press('Enter');

@@ -17,6 +17,7 @@ import {
   YardDispatchOutcome,
 } from '@skladburg/contracts/wms/v1/receiving';
 import { ReplenishmentPolicyService } from '@skladburg/contracts/wms/v1/replenishment_policy';
+import { ReplenishmentProposalService } from '@skladburg/contracts/wms/v1/replenishment_proposal';
 import { WarehouseEquipmentStatus } from '@skladburg/contracts/wms/v1/warehouse_equipment';
 import { YardQueuePolicySchema } from '@skladburg/contracts/wms/v1/yard_queue_policy';
 import { IDBFactory } from 'fake-indexeddb';
@@ -47,7 +48,9 @@ import {
   createWarehouseRequest,
   TEST_ENGINE_EPOCH,
 } from '../../core/engine/testing/engineHarness';
+import { rub } from '../../core/modules/deals/dealRules';
 import { readWarehouseEquipmentRecord } from '../../core/modules/wms/warehouseEquipmentRecords';
+import { createMemoryStorage } from '../../core/ports/index';
 import {
   createSeedSnapshot,
   SeedOrganizationId,
@@ -539,6 +542,44 @@ const storePreviousWorld = async (
 };
 
 describe('createIndexedDbStorage over a database of the previous version', () => {
+  it('adds private approval and notification stores to v26, preserving saved policy and restoring an accepted order', async () => {
+    const factory = new IDBFactory();
+    const realTime = createFakeRealTime();
+    const options = { epoch: TEST_ENGINE_EPOCH, isDemoWarehouseEnabled: true, realTime };
+    const memory = createMemoryStorage();
+    const initial = await createEngine({ ...options, storage: memory });
+    const { productId, tenantId, warehouseId } = WAREHOUSE_STOCK_FORECAST_DEMO;
+    const pair = { productId, warehouseId };
+    const caller = createEngineCaller(initial).options(SeedUserId.ADMIN_1, tenantId);
+    const policy = createClient(ReplenishmentPolicyService, createEngineTransport(initial, true));
+    await policy.saveReplenishmentPolicy({ ...pair, expectedVersion: 0n, idempotencyKey: WAREHOUSE_KEY,
+      settings: { safetyStockDays: 1, targetStockDays: 6 } }, caller);
+    const saved = await memory.load();
+    if (saved === undefined) {
+      throw new Error('Expected the starting replenishment world');
+    }
+    const previous = { ...saved, schemaVersion: 32 };
+    await storePreviousWorld(factory, 26, previous, ['replenishmentApprovalReceipts', 'replenishmentNotificationEpisodes']);
+
+    const storage = await openStorage(factory);
+    const engine = await createEngine({ ...options, storage });
+    expect(await storage.load()).toEqual({ ...previous, schemaVersion: ENGINE_SCHEMA_VERSION });
+    const service = createClient(ReplenishmentProposalService, createEngineTransport(engine, true));
+    const { proposal } = await service.getReplenishmentProposal(pair, caller);
+    const request = { ...pair, calculationToken: proposal?.calculationToken ?? '', expectedTotal: rub(5_796_000n),
+      idempotencyKey: 'bc4b9f56-ce75-4d5c-98e5-e7fb37434adb' };
+    const accepted = await service.approveReplenishmentProposal(request, caller);
+    expect(accepted.dealId).not.toBe('');
+    storage.close();
+
+    const reopened = await openStorage(factory);
+    const restarted = await createEngine({ ...options, storage: reopened });
+    const reloaded = createClient(ReplenishmentProposalService, createEngineTransport(restarted, true));
+    expect((await reloaded.getReplenishmentProposal(pair, caller)).proposal?.activeDealId).toBe(accepted.dealId);
+    expect(await reloaded.approveReplenishmentProposal({ ...request, idempotencyKey: WAREHOUSE_KEY }, caller)).toEqual(accepted);
+    expect((await reopened.load())?.collections.replenishmentApprovalReceipts.size).toBe(1);
+  });
+
   it('adds an empty policy store to v25, preserves an open sensor alert and restores a saved policy and its replay', async () => {
     const factory = new IDBFactory();
     const seed = createSeedSnapshot();

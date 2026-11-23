@@ -1120,6 +1120,7 @@ describe('checkpoint', () => {
     expect(storage.commits[0]?.meta.schedulerDueAtMs).toEqual({
       'carrier-bots': DEFAULT_ENGINE_SEED.worldStartMs + 60_000,
       'deal-deadline-reminders': DEFAULT_ENGINE_SEED.worldStartMs + 60_000,
+      'replenishment-proposal-notifications': DEFAULT_ENGINE_SEED.worldStartMs + 60_000,
       'safe-deal-payments': DEFAULT_ENGINE_SEED.worldStartMs + 60_000,
       'supplier-bots': DEFAULT_ENGINE_SEED.worldStartMs + 60_000,
       'support-access-expiry': DEFAULT_ENGINE_SEED.worldStartMs + 15_000,

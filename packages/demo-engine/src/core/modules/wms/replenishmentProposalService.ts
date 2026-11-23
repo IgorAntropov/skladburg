@@ -20,10 +20,13 @@ import {
 import {
   authorizeReplenishmentPair,
   enforceReplenishmentPermission,
+  hasReplenishmentPermission,
 } from './replenishmentAccess';
-import { projectReplenishmentProposal } from './replenishmentProposal';
+import { calculateReplenishmentProposal } from './replenishmentProposal';
 
 export const createReplenishmentProposalService = (runtime: IModuleRuntime): ServiceImpl<typeof ReplenishmentProposalService> => ({
+  approveReplenishmentProposal: async (request, context) =>
+    (await import('./replenishmentApproval')).approveReplenishmentProposal(runtime, request, context.requestHeader),
   getReplenishmentProposal: (request, context) => {
     const { errors, guard, read } = runtime;
     const { getReplenishmentProposal } = ReplenishmentProposalService.method;
@@ -31,7 +34,10 @@ export const createReplenishmentProposalService = (runtime: IModuleRuntime): Ser
     enforceReplenishmentPermission(errors, caller, 'marketplace_view', undefined);
     enforceReplenishmentPermission(errors, caller, 'inventory_view', request.warehouseId);
     const { product, warehouse } = authorizeReplenishmentPair(read, errors, caller, 'auto_order_view', request);
-    return create(GetReplenishmentProposalResponseSchema, { proposal: projectReplenishmentProposal(runtime, warehouse, product) });
+    const { activeDealId, proposal } = calculateReplenishmentProposal(runtime, warehouse, product);
+    return create(GetReplenishmentProposalResponseSchema, {
+      proposal: { ...proposal, activeDealId: hasReplenishmentPermission(caller, 'deal_view', undefined) ? activeDealId : undefined },
+    });
   },
 });
 

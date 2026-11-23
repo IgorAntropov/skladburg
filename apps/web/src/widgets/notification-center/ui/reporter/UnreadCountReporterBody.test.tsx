@@ -19,8 +19,10 @@ interface ReporterMocksValue {
 
 const mocks = vi.hoisted((): ReporterMocksValue => ({ unreadCount: undefined }));
 
-vi.mock('@/entities/notification', () => ({
-  useUnreadNotificationCount: (): { data: number | undefined } => ({ data: mocks.unreadCount }),
+vi.mock('@/features/notification-visibility', () => ({
+  useVisibleNotificationsQuery: (): { data: undefined | { unreadCount: number } } => ({
+    data: mocks.unreadCount === undefined ? undefined : { unreadCount: mocks.unreadCount },
+  }),
 }));
 
 describe('UnreadCountReporterBody', () => {

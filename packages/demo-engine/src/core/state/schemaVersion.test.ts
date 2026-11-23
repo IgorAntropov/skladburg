@@ -949,6 +949,11 @@ const WAREHOUSE_SENSOR_ALERTS_SHAPE_FINGERPRINT = [
   + '|{id:string,lastSample:number,tenantId:string,warehouseId:string}',
 ].sort();
 
+const REPLENISHMENT_POLICY_SHAPE_FINGERPRINT = [
+  ...WAREHOUSE_SENSOR_ALERTS_SHAPE_FINGERPRINT,
+  'collection.replenishmentPolicies:{bytes:bytes,id:string,lookupKey:string,scopeId:string}',
+].sort();
+
 const SHAPE_FINGERPRINTS = {
   ...PRE_SETTLEMENT_SHAPE_FINGERPRINTS,
   24: PRE_SETTLEMENT_SHAPE_FINGERPRINTS[23] ?? [],
@@ -962,9 +967,11 @@ const SHAPE_FINGERPRINTS = {
   29: YARD_DISPATCH_SHAPE_FINGERPRINT,
   30: WAREHOUSE_EQUIPMENT_SHAPE_FINGERPRINT,
   31: WAREHOUSE_SENSOR_ALERTS_SHAPE_FINGERPRINT,
-  32: [
-    ...WAREHOUSE_SENSOR_ALERTS_SHAPE_FINGERPRINT,
-    'collection.replenishmentPolicies:{bytes:bytes,id:string,lookupKey:string,scopeId:string}',
+  32: REPLENISHMENT_POLICY_SHAPE_FINGERPRINT,
+  33: [
+    ...REPLENISHMENT_POLICY_SHAPE_FINGERPRINT,
+    'collection.replenishmentApprovalReceipts:{dealId:string,goodsMinor:bigint,id:string,pairKey:string,sequence:number,totalMinor:bigint}',
+    'collection.replenishmentNotificationEpisodes:{approvalDealId:string,id:string,notifiedUserIds:{0:string}}',
   ].sort(),
 } as Readonly<Record<number, readonly string[]>>;
 
@@ -1079,6 +1086,10 @@ const populatedTask: SchedulerTaskValue = {
     transaction.put('transportRequests', create(TransportRequestRecordSchema, { dealId: 'fingerprint-deal', id: 'fingerprint-request' }));
     transaction.put('trips', create(TripRecordSchema, { dealId: 'fingerprint-deal', id: 'fingerprint-request' }));
     const stockRecord = { bytes: Uint8Array.of(), id: 'fingerprint-stock', lookupKey: 'lookup', scopeId: 'scope' };
+    transaction.put('replenishmentApprovalReceipts', {
+      dealId: 'fingerprint-deal', goodsMinor: 100n, id: 'fingerprint-receipt', pairKey: 'pair', sequence: 1, totalMinor: 200n,
+    });
+    transaction.put('replenishmentNotificationEpisodes', { approvalDealId: '', id: 'pair', notifiedUserIds: ['buyer'] });
     transaction.put('replenishmentPolicies', stockRecord);
     transaction.put('stockBalances', stockRecord);
     transaction.put('stockBatches', stockRecord);
@@ -1177,8 +1188,10 @@ describe('schema version of a snapshot', () => {
     expect(isCurrentSnapshot({ ...empty, schemaVersion: 1 }, empty.meta.seedVersion)).toBe(false);
   });
 
-  it('is version 32 with an empty replenishment policy collection', () => {
-    expect(ENGINE_SCHEMA_VERSION).toBe(32);
+  it('is version 33 with empty replenishment approvals and notification episodes', () => {
+    expect(ENGINE_SCHEMA_VERSION).toBe(33);
+    expect(createSeedSnapshot().collections.replenishmentApprovalReceipts.size).toBe(0);
+    expect(createSeedSnapshot().collections.replenishmentNotificationEpisodes.size).toBe(0);
     expect(createSeedSnapshot().collections.replenishmentPolicies.size).toBe(0);
     expect(createSeedSnapshot().collections.warehouseSensorAlerts.size).toBe(0);
     expect(createSeedSnapshot().collections.warehouseEquipment.size).toBe(1);

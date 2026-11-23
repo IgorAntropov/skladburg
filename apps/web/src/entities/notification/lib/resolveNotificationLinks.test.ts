@@ -57,4 +57,18 @@ describe('resolveNotificationLinks', () => {
   it('returns nothing without links', () => {
     expect(resolveNotificationLinks([])).toEqual([]);
   });
+
+  it('opens the exact warehouse and product from the replenishment notification', () => {
+    const links = resolveNotificationLinks([], {
+      case: 'replenishmentProposalReady',
+      value: { $typeName: 'notification.v1.ReplenishmentProposalReadyParams', productId: SECOND_SITE_ID, warehouseId: FIRST_SITE_ID },
+    });
+
+    expect(links).toEqual([{
+      address: { kind: 'object', object: { id: FIRST_SITE_ID, replenishmentProductId: SECOND_SITE_ID, type: 'warehouse' } },
+      id: `replenishment:${FIRST_SITE_ID}:${SECOND_SITE_ID}`,
+      isFocusRequested: false,
+      kind: 'replenishment',
+    }]);
+  });
 });

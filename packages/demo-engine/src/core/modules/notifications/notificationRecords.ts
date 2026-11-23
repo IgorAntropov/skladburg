@@ -2,6 +2,7 @@ import { timestampMs } from '@bufbuild/protobuf/wkt';
 import { PermissionCode } from '@skladburg/contracts/access/v1/permission';
 import { getPermissionName } from '@skladburg/contracts/runtime';
 
+import type { EffectivePermissionValue } from '../../access/index';
 import type {
   IStateReader,
   NotificationRecordValue,
@@ -26,6 +27,12 @@ const compareNewestFirst = (current: NotificationRecordValue, next: Notification
 
 export const isUnread = (record: NotificationRecordValue): boolean => record.notification.readAt === undefined;
 
+export const canViewReplenishmentNotice = (permissions: readonly EffectivePermissionValue[], warehouseId: string): boolean =>
+  ['auto_order_view', 'marketplace_view'].every(name =>
+    permissions.some(permission => permission.permission === name && permission.isOrganizationWide))
+  && ['inventory_view', 'warehouse_view'].every(name =>
+    permissions.some(permission => permission.permission === name && isWarehouseInScope(permission, warehouseId)));
+
 export const listUserNotifications = (
   reader: IStateReader,
   userId: string,
@@ -48,6 +55,13 @@ export const listUserNotifications = (
         const { warehouseId } = notification.params.value;
         return sensorView !== undefined && isWarehouseInScope(sensorView, warehouseId)
           && reader.get('warehouses', warehouseId)?.tenantId === organizationId;
+      }
+
+      if (notification.params.case === 'replenishmentProposalReady') {
+        const { productId, warehouseId } = notification.params.value;
+        return canViewReplenishmentNotice(permissions, warehouseId)
+          && reader.get('warehouses', warehouseId)?.tenantId === organizationId
+          && reader.get('products', productId)?.tenantId === organizationId;
       }
 
       if (notification.params.case !== 'dealUpdate') {

@@ -741,6 +741,7 @@ const EXPECTED_SERVER_ONLY_FIELDS: readonly string[] = [
   'wms.v1.GetReplenishmentProposalResponse.proposal',
   'wms.v1.GetReplenishmentProposalResponse.proposal.localDate',
   'wms.v1.GetReplenishmentProposalResponse.proposal.orderBudget',
+  'wms.v1.ApproveReplenishmentProposalRequest.expectedTotal',
   'wms.v1.WarehouseEquipmentUnitRecord.unit',
   'wms.v1.WarehouseSensorReading.measuredAt',
   'wms.v1.WarehouseSensorChannel.readings',

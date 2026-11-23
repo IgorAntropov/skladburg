@@ -28,11 +28,13 @@ const LINK_LABEL_KEY_BY_KIND = {
   map: 'notification.link.map',
   open: 'notification.link.open',
   organization: 'notification.link.organization',
+  replenishment: 'notification.link.replenishment',
 } as const satisfies Record<NotificationLinkKind, string>;
 
 export const NotificationRowActions = ({ notification, onLinkClick, onTabRequest, t }: NotificationRowActionsProps): ReactElement => {
   const markRead = useMarkNotificationsRead([notification.id]);
-  const links = useMemo(() => resolveNotificationLinks(notification.links), [notification.links]);
+  const { links: objectLinks, params } = notification;
+  const links = useMemo(() => resolveNotificationLinks(objectLinks, params), [objectLinks, params]);
   const isUnread = notification.readAt === undefined;
   const isChatOpenable = notification.params.case === 'supportReply' && onTabRequest !== undefined;
 

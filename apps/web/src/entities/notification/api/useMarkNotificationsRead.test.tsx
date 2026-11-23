@@ -148,7 +148,7 @@ describe('notification queries and read commands', () => {
     vi.restoreAllMocks();
   });
 
-  it('requests the first page of 30 once for the list and the counter and listens to the user channel', async () => {
+  it('requests the first page of 30 once and listens for notification and access changes', async () => {
     const handlers = createHandlers();
     const { queryClient, result } = renderNotifications(handlers);
 
@@ -159,8 +159,8 @@ describe('notification queries and read commands', () => {
     expect(result.current.list.data?.notifications).toHaveLength(3);
     expect(handlers.listNotifications).toHaveBeenCalledTimes(1);
     expect(queryClient.getQueryCache().find({ exact: true, queryKey: listKey })?.meta).toEqual({
-      channels: [`user:${TEST_USER_ID}`],
-      eventCases: ['notificationsChanged'],
+      channels: [`org:${TEST_ORGANIZATION_ID}`, `user:${TEST_USER_ID}`],
+      eventCases: ['notificationsChanged', 'supportAccessChanged', 'userChanged'],
     });
   });
 

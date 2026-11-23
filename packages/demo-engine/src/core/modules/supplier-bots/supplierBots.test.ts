@@ -7,6 +7,7 @@ import {
   SalesTermsSchema,
 } from '@skladburg/contracts/catalog/v1/catalog';
 import {
+  DealSource,
   DealStatus,
   SubmitDealRequestSchema,
 } from '@skladburg/contracts/deal/v1/deal';
@@ -125,6 +126,28 @@ describe('supplier bots', () => {
       status: DealStatus.COUNTER_OFFERED,
     });
     expect(countered?.lines[0]?.quantity).toBe(25n);
+  });
+
+  it.each([true, false])('keeps the quoted origin when it can ship and counters otherwise (%s)', async (hasQuotedStock) => {
+    const { deal, harness } = await createSubmittedOrder();
+    const quoted = SeedWarehouseId.SUPPLIER_1_WAREHOUSE_2;
+    const other = SeedWarehouseId.SUPPLIER_1_WAREHOUSE_1;
+    await enableAutoConfirm(harness, SeedOrganizationId.SUPPLIER_1);
+    await harness.runtime.command((transaction) => {
+      const listing = transaction.get('listings', deal.lines[0]?.listingId ?? '');
+      if (listing === undefined) {
+        throw new Error('Missing listing');
+      }
+      transaction.put('listings', {
+        ...listing, availability: [buildAvailability(other, 25n), buildAvailability(quoted, hasQuotedStock ? 25n : 0n)],
+      });
+      transaction.put('deals', { ...deal, shipFromWarehouseId: quoted, source: DealSource.AUTO_ORDER });
+    });
+    await runAtOffset(harness, 60_000);
+    const next = harness.runtime.read.get('deals', deal.id);
+    expect(next?.shipFromWarehouseId).toBe(quoted);
+    expect(next?.status).toBe(hasQuotedStock ? DealStatus.AGREED : DealStatus.COUNTER_OFFERED);
+    expect(next?.counterOffer?.shipFromWarehouseId).toBe(hasQuotedStock ? undefined : other);
   });
 
   it('leaves an opted-out deal available for a manual response', async () => {

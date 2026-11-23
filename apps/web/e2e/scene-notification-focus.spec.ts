@@ -7,7 +7,10 @@ import {
   OWN_NETWORK_SITES,
   PERSONAS,
 } from './fixtures/demoData.ts';
-import { test } from './fixtures/test.ts';
+import {
+  expect,
+  test,
+} from './fixtures/test.ts';
 import { DESKTOP_VIEWPORT } from './fixtures/viewports.ts';
 import { createAssistantRobot } from './robots/assistant-robot.ts';
 import { createCreateWarehouseRobot } from './robots/create-warehouse-robot.ts';
@@ -82,7 +85,9 @@ test.describe('notification center on the network map', () => {
     const scene = createSceneRobot(page);
 
     await scene.openNetworkAsPersona(PERSONAS.constructionCustomer.id);
-    await assistant.dismissReplica('digest');
+    const digest = page.getByTestId('assistant-replica').and(page.locator('[data-kind="digest"]'));
+    await expect(digest).toBeVisible();
+    await assistant.expectNoReplica();
     await scene.expectSceneState('ready');
     await scene.waitForCameraControls();
     await notifications.expectUnreadCount(STARTING_UNREAD_COUNT);

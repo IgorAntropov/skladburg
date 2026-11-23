@@ -35,6 +35,11 @@ import {
 import { readWarehouseStockForecastDemo } from '../../seed/warehouseStockForecastDemo';
 import { rub } from '../deals/dealRules';
 import { sha256 } from '../documents/sha256';
+import {
+  isReplenishmentDealActive,
+  readLatestReplenishmentReceipt,
+  readReplenishmentReceiptDeal,
+} from './replenishmentApprovalRecords';
 import { readReplenishmentInbound } from './replenishmentInbound';
 import {
   readReplenishmentCounterparty,
@@ -44,6 +49,13 @@ import { readReplenishmentQuote } from './replenishmentQuote';
 import { readReplenishmentSuppliers } from './replenishmentSuppliers';
 import { calculateWarehouseStockForecast } from './warehouseStockForecast';
 import { readForecastAvailableQuantity } from './warehouseStockForecastRecords';
+
+interface ReplenishmentProposalCalculationValue {
+  activeDealId?: string | undefined;
+  latestSequence: number;
+  proposal: ReplenishmentProposal;
+  shipFromWarehouseId?: string | undefined;
+}
 
 const assertSerializableAmounts = (runtime: IModuleRuntime, proposal: ReplenishmentProposal): void => {
   const amounts = [
@@ -71,10 +83,11 @@ const finishProposal = (
   today: CalendarDateValue,
   arrivals: readonly ReplenishmentArrivalValue[],
   option: ReplenishmentQuoteOptionValue | undefined,
+  priorReceiptId: string | undefined,
 ): ReplenishmentProposal => {
   assertSerializableAmounts(runtime, proposal);
   const basis = proposal.state === ReplenishmentProposalState.READY && option !== undefined
-    ? [warehouse.tenantId, warehouse.id, product.id, warehouse.timeZone,
+    ? [warehouse.tenantId, warehouse.id, product.id, warehouse.timeZone, priorReceiptId,
         toJsonString(ReplenishmentProposalSchema, proposal),
         arrivals.map(arrival => [arrival.dealId, arrival.arrivalAtMs, arrival.quantityBase.toString()]),
         [option.shipFrom.id, option.route.legIds, option.route.driveMinutes,
@@ -132,11 +145,17 @@ const projectOffer = (
   });
 };
 
-export const projectReplenishmentProposal = (runtime: IModuleRuntime, warehouse: Warehouse, product: Product): ReplenishmentProposal => {
+export const calculateReplenishmentProposal = (
+  runtime: IModuleRuntime,
+  warehouse: Warehouse,
+  product: Product,
+): ReplenishmentProposalCalculationValue => {
   const { errors, read } = runtime;
   const nowMs = runtime.getWorldTimeMs();
   const today = toCalendarDate(nowMs, warehouse.timeZone);
   const key = { organizationId: warehouse.tenantId, productId: product.id, warehouseId: warehouse.id };
+  const receipt = readLatestReplenishmentReceipt(read, errors, key);
+  const latestSequence = receipt?.sequence ?? 0;
   const policy = readReplenishmentPolicy(read, errors, key);
   const common = {
     baseUnit: product.baseUnit, localDate: today, orderBudget: policy?.settings?.orderBudget, policyVersion: policy?.version,
@@ -145,8 +164,15 @@ export const projectReplenishmentProposal = (runtime: IModuleRuntime, warehouse:
     result: Partial<Omit<ReplenishmentProposal, '$typeName' | '$unknown'>>,
     arrivals: readonly ReplenishmentArrivalValue[] = [],
     option?: ReplenishmentQuoteOptionValue,
-  ): ReplenishmentProposal => finishProposal(runtime, create(ReplenishmentProposalSchema, { ...common, ...result }),
-    warehouse, product, nowMs, today, arrivals, option);
+  ): ReplenishmentProposalCalculationValue => ({
+    latestSequence,
+    proposal: finishProposal(runtime, create(ReplenishmentProposalSchema, { ...common, ...result }),
+      warehouse, product, nowMs, today, arrivals, option, receipt?.id),
+    shipFromWarehouseId: result.state === ReplenishmentProposalState.READY ? option?.shipFrom.id : undefined,
+  });
+  if (receipt !== undefined && isReplenishmentDealActive(readReplenishmentReceiptDeal(read, errors, key, receipt))) {
+    return { ...finish({ state: ReplenishmentProposalState.ORDER_PENDING }), activeDealId: receipt.dealId };
+  }
   const settings = policy?.settings;
   if (settings === undefined) {
     return finish({ state: ReplenishmentProposalState.NO_POLICY });
@@ -219,3 +245,6 @@ export const projectReplenishmentProposal = (runtime: IModuleRuntime, warehouse:
     warnings,
   }, arrivals, option);
 };
+
+export const projectReplenishmentProposal = (runtime: IModuleRuntime, warehouse: Warehouse, product: Product): ReplenishmentProposal =>
+  calculateReplenishmentProposal(runtime, warehouse, product).proposal;

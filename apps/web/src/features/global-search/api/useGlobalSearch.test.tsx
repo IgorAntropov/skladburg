@@ -285,6 +285,7 @@ const getGroupIds = (value: ReturnType<typeof useGlobalSearch>): string[] => val
 describe('useGlobalSearch', () => {
   afterEach(() => {
     cleanup();
+    vi.useRealTimers();
   });
 
   it('reports idle for an empty query and too-short for one letter without any request', async () => {
@@ -558,6 +559,7 @@ describe('useGlobalSearch', () => {
   });
 
   it('shows the local groups at once and waits for the delay before asking the server, once for the last query', async () => {
+    vi.useFakeTimers({ toFake: ['clearTimeout', 'setTimeout'] });
     const handlers = createHandlers();
     const { rerender, result } = renderSearch(SUPPLIER, handlers, { organizationId: TEST_ORGANIZATION_ID, query: '' });
 
@@ -565,14 +567,19 @@ describe('useGlobalSearch', () => {
     rerender({ organizationId: TEST_ORGANIZATION_ID, query: 'гол' });
     rerender({ organizationId: TEST_ORGANIZATION_ID, query: 'голден' });
 
-    await waitFor(() => {
-      expect(getGroupIds(result.current)).toContain('organizations');
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(149);
     });
 
+    expect(getGroupIds(result.current)).toContain('organizations');
     expect(handlers.listOwnListings).not.toHaveBeenCalled();
     expect(result.current.groups.find(group => group.id === 'own-listings')?.status ?? 'loading').toBe('loading');
 
-    await waitFor(() => {
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1);
+    });
+
+    await vi.waitFor(() => {
       expect(result.current.groups.find(group => group.id === 'own-listings')?.status).toBe('ready');
     });
 

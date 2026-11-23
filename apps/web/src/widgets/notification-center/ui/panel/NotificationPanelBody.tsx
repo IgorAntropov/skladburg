@@ -1,7 +1,14 @@
 import type { ReactElement } from 'react';
 
-import { useNotificationsQuery } from '@/entities/notification';
+import { useEffect } from 'react';
+
 import { QuietModeSwitch } from '@/features/assistant-quiet-mode';
+import { useVisibleNotificationsQuery } from '@/features/notification-visibility';
+import { useI18n } from '@/shared/i18n';
+import {
+  createCachedModuleLoader,
+  useChunkLoader,
+} from '@/shared/lib/module-loader';
 import { WidgetStates } from '@/shared/ui';
 
 import type { NotificationCenterTabValue } from '../../lib/notificationCenterTabs';
@@ -9,8 +16,11 @@ import type { NotificationTranslate } from './formatNotificationMessage';
 
 import { NotificationEmpty } from './NotificationEmpty';
 import { NotificationListSkeleton } from './NotificationListSkeleton';
+import {
+  NotificationPanelLoadError,
+  NotificationPanelLoading,
+} from './NotificationPanelFallback';
 import { NotificationPanelHeader } from './NotificationPanelHeader';
-import { NotificationRow } from './NotificationRow';
 
 interface NotificationPanelBodyProps {
   isTitleShown: boolean;
@@ -20,17 +30,27 @@ interface NotificationPanelBodyProps {
 }
 
 const SCROLL_AREA_CLASS_NAME = 'scroll-shadow-y min-h-0 overflow-y-auto overscroll-contain has-[[role=alert]]:p-4';
+const loadRows = createCachedModuleLoader(() => import('./NotificationRows'));
 
 export const NotificationPanelBody = ({ isTitleShown, onLinkClick, onTabRequest, t }: NotificationPanelBodyProps): ReactElement => {
-  const { data, error, isError, isRefetching, refetch } = useNotificationsQuery();
+  const { t: baseText } = useI18n();
+  const { data, error, isError, isRefetching, refetch } = useVisibleNotificationsQuery();
+  const { load, state } = useChunkLoader(loadRows);
 
   const isRetrying = isRefetching && isError;
+  const hasNotifications = data !== undefined && data.notifications.length > 0;
   const unreadCount = data?.unreadCount ?? 0;
 
   const handleRetryClick = (): void => {
     console.log('> NotificationPanelBody -> handleRetryClick:', {});
     void refetch();
   };
+
+  useEffect(() => {
+    if (hasNotifications) {
+      load();
+    }
+  }, [hasNotifications, load]);
 
   return (
     <>
@@ -46,19 +66,16 @@ export const NotificationPanelBody = ({ isTitleShown, onLinkClick, onTabRequest,
           onRetry={handleRetryClick}
           skeleton={<NotificationListSkeleton />}
         >
-          {response => (
-            <ul>
-              {response.notifications.map(notification => (
-                <NotificationRow
-                  key={notification.id}
-                  notification={notification}
-                  onLinkClick={onLinkClick}
-                  onTabRequest={onTabRequest}
-                  t={t}
-                />
-              ))}
-            </ul>
-          )}
+          {({ notifications }) => {
+            if (state.kind === 'loaded') {
+              return (
+                <state.module.NotificationRows notifications={notifications} onLinkClick={onLinkClick} onTabRequest={onTabRequest} t={t} />
+              );
+            }
+            return state.kind === 'failed'
+              ? <NotificationPanelLoadError message={baseText('hud.notifications.loadError')} onRetry={load} />
+              : <NotificationPanelLoading label={t('notification.panel.loading')} />;
+          }}
         </WidgetStates>
       </div>
       <div className="shrink-0 border-t border-line p-1">

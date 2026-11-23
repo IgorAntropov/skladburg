@@ -35,7 +35,7 @@ export type ReplicaImportanceValue = 'critical' | 'important' | 'normal';
 
 export type ReplicaKindValue = 'digest' | 'error' | 'more' | 'notification';
 
-export type ReplicaLinkValue = 'map' | 'open' | 'organization';
+export type ReplicaLinkValue = 'map' | 'open' | 'organization' | 'replenishment';
 
 export const createAssistantRobot = (page: Page): AssistantRobotValue => {
   const replicas = page.getByTestId('assistant-replica');

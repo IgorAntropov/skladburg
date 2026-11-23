@@ -6,6 +6,7 @@ export { useCommandAccess } from './api/useCommandAccess';
 export { useOrganizationApprovalAccess } from './api/useOrganizationApprovalAccess';
 export { useProfileSummary } from './api/useProfileSummary';
 export { useSessionQuery } from './api/useSessionQuery';
+export { findOrganizationApprovalLimit } from './lib/findOrganizationApprovalLimit';
 export { isPermissionGranted } from './lib/isPermissionGranted';
 export { resolveAvailableSections } from './lib/resolveAvailableSections';
 export { selectLandingSection } from './lib/selectLandingSection';

@@ -37,6 +37,7 @@ import {
   getPermissionTraits,
   type KnownPermissionCode,
 } from '@skladburg/contracts/runtime';
+import { ApproveReplenishmentProposalRequestSchema } from '@skladburg/contracts/wms/v1/replenishment_proposal';
 import { WarehouseStaffProfileService } from '@skladburg/contracts/wms/v1/warehouse_staff_profile';
 import {
   beforeAll,
@@ -61,6 +62,7 @@ import {
   SeedUserId,
   SeedWarehouseId,
 } from '../seed/index';
+import { WAREHOUSE_STOCK_FORECAST_DEMO } from '../seed/warehouseStockForecastDemo';
 import { isPermissionInOrganizationArea } from './permissionArea';
 import {
   listOperatorPresets,
@@ -132,6 +134,13 @@ const LIMITED_REQUESTS: ReadonlyMap<string, MessageShape<DescMessage>> = new Map
     dealId: UNKNOWN_DEAL_ID,
     expectedVersion: 1,
     idempotencyKey: CREATE_WAREHOUSE_KEY,
+  })],
+  ['wms.v1.ReplenishmentProposalService.ApproveReplenishmentProposal', create(ApproveReplenishmentProposalRequestSchema, {
+    calculationToken: '0'.repeat(64),
+    expectedTotal: { amountMinor: 100n, currencyCode: 'RUB' },
+    idempotencyKey: CREATE_WAREHOUSE_KEY,
+    productId: WAREHOUSE_STOCK_FORECAST_DEMO.productId,
+    warehouseId: SeedWarehouseId.CUSTOMER_1_WAREHOUSE_1,
   })],
 ]);
 

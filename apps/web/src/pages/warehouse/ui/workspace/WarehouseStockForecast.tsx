@@ -31,6 +31,7 @@ interface ForecastDetailsProps {
 
 interface WarehouseStockForecastProps {
   onEditingSupplyChange: (isEditing: boolean) => void;
+  replenishmentProductId: string | undefined;
   t: WarehouseWorkTranslate;
   warehouseId: string;
 }
@@ -120,9 +121,11 @@ const ForecastDetails = ({ forecast, t }: ForecastDetailsProps): ReactElement =>
   );
 };
 
-export const WarehouseStockForecastPanel = ({ onEditingSupplyChange, t, warehouseId }: WarehouseStockForecastProps): ReactElement => {
+export const WarehouseStockForecastPanel = ({
+  onEditingSupplyChange, replenishmentProductId, t, warehouseId,
+}: WarehouseStockForecastProps): ReactElement => {
   const { createSectionTranslator, t: baseText } = useI18n();
-  const query = useWarehouseStockForecast(warehouseId);
+  const query = useWarehouseStockForecast(warehouseId, replenishmentProductId);
   const text = createSectionTranslator(warehouseStockForecastMessages);
   if (isReadAccessDenied(query.error)) {
     return <p role="status">{t('warehouseWork.noAccess')}</p>;
@@ -151,6 +154,7 @@ export const WarehouseStockForecastPanel = ({ onEditingSupplyChange, t, warehous
                 warehouseId={warehouseId}
               />
               <WarehouseReplenishmentProposalSlot
+                isInitiallyOpen={replenishmentProductId === forecast.productId}
                 key={`proposal-${forecast.productId}`}
                 productId={forecast.productId}
                 productName={forecast.productName}

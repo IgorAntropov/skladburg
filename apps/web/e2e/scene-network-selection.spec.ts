@@ -185,6 +185,8 @@ test.describe('selection on the network map', () => {
     await scene.waitForCameraControls();
     await network.tapRow(warehouse.id);
     await network.expectSiteInspector(warehouse);
+    await expect(page.getByTestId('network-inspector-stock-coverage')).toHaveAttribute('data-value', '200');
+    await expect(page.getByTestId('network-map-stock-coverage')).toHaveAttribute('data-value', '200');
     await scene.waitForIdle();
     await scene.pressCameraButton('rotate-left');
     await scene.waitForIdle();

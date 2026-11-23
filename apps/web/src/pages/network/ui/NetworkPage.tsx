@@ -25,6 +25,7 @@ import { useNetworkMapModel } from '../api/useNetworkMapModel';
 import { useNetworkTrips } from '../api/useNetworkTrips';
 import { EMPTY_NETWORK_MAP_MODEL } from '../model/emptyNetworkMapModel';
 import { DEFAULT_ORGANIZATION_DIRECTORY_FILTER } from '../model/organizationDirectoryFilter';
+import { StockCoverageOverlayContext } from '../model/stockCoverageOverlayContext';
 import { useOrganizationDirectoryTable } from '../model/useOrganizationDirectoryTable';
 import { NetworkCompaniesTab } from './NetworkCompaniesTab';
 import { NetworkInspector } from './NetworkInspector';
@@ -46,6 +47,7 @@ export const NetworkPage = ({ focus }: NetworkPageProps): ReactElement => {
   const tripState = useNetworkTrips();
   const trips = tripState.canView ? tripState.query.data : undefined;
   const [listTabsResetKey, setListTabsResetKey] = useState(0);
+  const [coverageOverlay, setCoverageOverlay] = useState<HTMLDivElement | null>(null);
   const [directoryFilter, setDirectoryFilter] = useState(DEFAULT_ORGANIZATION_DIRECTORY_FILTER);
   const directoryTable = useOrganizationDirectoryTable();
 
@@ -108,7 +110,11 @@ export const NetworkPage = ({ focus }: NetworkPageProps): ReactElement => {
         {...inspectorFocus}
         canCollapsePanels
         defaultListTabId={SITES_TAB_ID}
-        inspector={<NetworkInspector focus={focus} onClose={inspectorFocus.onInspectorClose} state={modelState} />}
+        inspector={(
+          <StockCoverageOverlayContext value={coverageOverlay}>
+            <NetworkInspector focus={focus} onClose={inspectorFocus.onInspectorClose} state={modelState} />
+          </StockCoverageOverlayContext>
+        )}
         kpi={<EmptyState icon={ChartNoAxesColumn} text={t('hud.kpi.empty')} />}
         listTabs={listTabs}
         listTabsResetKey={listTabsResetKey}
@@ -122,7 +128,12 @@ export const NetworkPage = ({ focus }: NetworkPageProps): ReactElement => {
             tripActors={trips?.scene}
           />
         )}
-        sceneControls={<SceneCameraControls />}
+        sceneControls={(
+          <div className="flex max-w-full flex-col items-center">
+            <div className="pointer-events-none mb-2 max-w-full empty:hidden" ref={setCoverageOverlay} />
+            <SceneCameraControls />
+          </div>
+        )}
         tracker={<EmptyState icon={ListChecks} text={t('hud.tracker.empty')} />}
       />
     </div>

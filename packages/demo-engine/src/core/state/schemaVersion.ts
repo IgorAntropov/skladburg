@@ -1,6 +1,6 @@
 import type { EngineSnapshotValue } from '../ports/index';
 
-export const ENGINE_SCHEMA_VERSION = 32;
+export const ENGINE_SCHEMA_VERSION = 33;
 
 export const isCurrentSnapshot = (
   snapshot: EngineSnapshotValue | undefined,

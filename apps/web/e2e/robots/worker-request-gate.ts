@@ -3,7 +3,7 @@ import type {
   Page,
 } from '@playwright/test';
 
-interface YardPolicySaveGateValue {
+interface WorkerRequestGateValue {
   attempts: number;
   send: (() => void) | undefined;
   status: number | undefined;
@@ -11,13 +11,13 @@ interface YardPolicySaveGateValue {
 
 declare global {
   interface Window {
-    __yardPolicySaveGate: undefined | YardPolicySaveGateValue;
+    __workerRequestGate: undefined | WorkerRequestGateValue;
   }
 }
 
-const holdFirstPolicySave = (): void => {
-  const gate: YardPolicySaveGateValue = { attempts: 0, send: undefined, status: undefined };
-  window.__yardPolicySaveGate = gate;
+const holdFirstRequest = (methodPath: string): void => {
+  const gate: WorkerRequestGateValue = { attempts: 0, send: undefined, status: undefined };
+  window.__workerRequestGate = gate;
   const original: unknown = Reflect.get(Worker.prototype, 'postMessage');
   if (typeof original !== 'function') {
     throw new Error('Worker.postMessage is unavailable');
@@ -33,7 +33,7 @@ const holdFirstPolicySave = (): void => {
     };
     if (typeof message !== 'object' || message === null || !('type' in message) || message.type !== 'request'
       || !('url' in message) || typeof message.url !== 'string'
-      || !message.url.endsWith('/wms.v1.YardQueuePolicyService/SaveYardQueuePolicy')
+      || !message.url.endsWith(methodPath)
       || !('requestId' in message) || typeof message.requestId !== 'string') {
       send();
       return;
@@ -57,21 +57,21 @@ const holdFirstPolicySave = (): void => {
   };
 };
 
-export const setupYardPolicySaveGate = async (page: Page): Promise<void> => {
-  await page.addInitScript(holdFirstPolicySave);
+export const setupWorkerRequestGate = async (page: Page, methodPath: string): Promise<void> => {
+  await page.addInitScript(holdFirstRequest, methodPath);
 };
 
-export const readYardPolicySaveGate = (page: Page): Promise<JSHandle<YardPolicySaveGateValue>> =>
-  page.evaluateHandle((): YardPolicySaveGateValue => {
-    if (window.__yardPolicySaveGate === undefined) {
-      throw new Error('The policy Save gate was not initialized');
+export const readWorkerRequestGate = (page: Page): Promise<JSHandle<WorkerRequestGateValue>> =>
+  page.evaluateHandle((): WorkerRequestGateValue => {
+    if (window.__workerRequestGate === undefined) {
+      throw new Error('The Worker request gate was not initialized');
     }
-    return window.__yardPolicySaveGate;
+    return window.__workerRequestGate;
   });
-export const releaseYardPolicySave = (gate: JSHandle<YardPolicySaveGateValue>): Promise<void> => gate.evaluate((state): void => {
+export const releaseWorkerRequest = (gate: JSHandle<WorkerRequestGateValue>): Promise<void> => gate.evaluate((state): void => {
   const send = state.send;
   if (send === undefined) {
-    throw new Error('There is no policy Save waiting to be delivered');
+    throw new Error('There is no Worker request waiting to be delivered');
   }
   state.send = undefined;
   send();

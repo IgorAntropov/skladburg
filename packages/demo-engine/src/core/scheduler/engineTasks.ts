@@ -8,6 +8,7 @@ import {
 } from '../modules/index';
 import { createDeferredPaymentTask } from '../modules/payments/loadPayments';
 import { createDeferredCarrierBotTask } from './carrierBotTask';
+import { createDeferredReplenishmentProposalTask } from './replenishmentProposalTask';
 import { createDeferredSupplierBotTask } from './supplierBotTask';
 
 export const createEngineTasks = (runtime: IModuleRuntime): readonly SchedulerTaskValue[] => [
@@ -17,6 +18,7 @@ export const createEngineTasks = (runtime: IModuleRuntime): readonly SchedulerTa
   createDeferredPaymentTask(runtime),
   createDeferredSupplierBotTask(runtime),
   createDeferredCarrierBotTask(runtime),
+  createDeferredReplenishmentProposalTask(runtime),
   ...(runtime.refreshInboundDockSchedules === undefined
     ? []
     : [{

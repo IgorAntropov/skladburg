@@ -9,7 +9,10 @@ import type {
 
 import { create } from '@bufbuild/protobuf';
 import { AvailabilityStatus } from '@skladburg/contracts/catalog/v1/catalog';
-import { CounterDealLineSchema } from '@skladburg/contracts/deal/v1/deal';
+import {
+  CounterDealLineSchema,
+  DealSource,
+} from '@skladburg/contracts/deal/v1/deal';
 
 import type { IStateReader } from '../../state/index';
 import type { OutboundDemandLineValue } from '../wms/outboundStockPlan';
@@ -69,7 +72,9 @@ export const planSupplierOrder = (
   let counter: SupplierOrderValue | undefined;
   for (const warehouse of warehouses) {
     const stocks = listings.map(entry => ({ ...entry, available: getStock(entry.availability, warehouse.id) }));
-    if (stocks.every(({ available, line }) => available >= line.quantity) && canFulfill?.(warehouse.id, deal.lines) !== false) {
+    const canConfirmOrigin = deal.source !== DealSource.AUTO_ORDER || warehouse.id === deal.shipFromWarehouseId;
+    if (canConfirmOrigin && stocks.every(({ available, line }) => available >= line.quantity)
+      && canFulfill?.(warehouse.id, deal.lines) !== false) {
       return { kind: 'confirm', warehouseId: warehouse.id };
     }
     if (counter === undefined) {

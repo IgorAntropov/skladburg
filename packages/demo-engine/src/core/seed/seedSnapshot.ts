@@ -80,6 +80,7 @@ type UnseededTableName
     | 'deals'
     | 'documentNumbers'
     | 'documents'
+    | 'expiryPromotions'
     | 'idempotency'
     | 'importJobs'
     | 'payments'

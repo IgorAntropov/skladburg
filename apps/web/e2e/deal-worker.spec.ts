@@ -21,6 +21,7 @@ import { randomUUID } from 'node:crypto';
 
 import type { DealWorkerRobotValue } from './robots/deal-worker-robot.ts';
 
+import { FRESH_SUPPLIER_NEXT_DOCUMENT_NUMBER } from './fixtures/demoData.ts';
 import {
   expect,
   test,
@@ -112,8 +113,9 @@ test('negotiates between two Workers, keeps drafts private and restores the agre
     const supplierOrg = await supplier.subscribe(organizationChannel(DEAL_SUPPLIER.organizationId));
     expect(supplierOrg.kind).toBe('subscribed');
 
+    const visibleBeforeDraft = (await supplier.deals.listDeals({})).deals;
     draft = await createDraft(customer);
-    expect((await supplier.deals.listDeals({})).deals).toEqual([]);
+    expect((await supplier.deals.listDeals({})).deals).toEqual(visibleBeforeDraft);
     await expectDomainFailure(supplier.deals.getDeal({ dealId: draft.id }), ErrorCode.NOT_FOUND);
     const denied = await supplier.subscribe(dealChannel(draft.id));
     expect(denied).toMatchObject({ error: { code: ErrorCode.NOT_FOUND }, kind: 'denied' });
@@ -189,11 +191,11 @@ test('negotiates between two Workers, keeps drafts private and restores the agre
     const first = await supplier.documents.signSupplyContract({
       dealId: chosen.id, documentId: contract.id, expectedVersion: contract.version, idempotencyKey: randomUUID(),
     });
-    expect(first.document).toMatchObject({ number: 1, status: DocumentStatus.APPROVED });
+    expect(first.document).toMatchObject({ number: FRESH_SUPPLIER_NEXT_DOCUMENT_NUMBER, status: DocumentStatus.APPROVED });
     const second = await customer.documents.signSupplyContract({
       dealId: chosen.id, documentId: contract.id, expectedVersion: 2, idempotencyKey: randomUUID(),
     });
-    expect(second.document).toMatchObject({ number: 1, status: DocumentStatus.SIGNED });
+    expect(second.document).toMatchObject({ number: FRESH_SUPPLIER_NEXT_DOCUMENT_NUMBER, status: DocumentStatus.SIGNED });
     expect(second.document?.signatures[0]?.contentSha256).toMatch(/^[a-f0-9]{64}$/u);
     expect(second.document?.signatures[0]?.contentSha256).toBe(second.document?.signatures[1]?.contentSha256);
     await supplier.stop();
@@ -222,7 +224,9 @@ test('negotiates between two Workers, keeps drafts private and restores the agre
     expect(response.deal).toMatchObject({ id: saved.id, status: DealStatus.LOGISTICS_CHOSEN, version: 5 });
     expect(response.contract?.id).toBe(saved.contractId);
     const restoredDocuments = await restored.documents.listDealDocuments({ dealId: saved.id });
-    expect(restoredDocuments.documents[0]).toMatchObject({ number: 1, status: DocumentStatus.SIGNED, type: DocumentType.SUPPLY_CONTRACT });
+    expect(restoredDocuments.documents[0]).toMatchObject({
+      number: FRESH_SUPPLIER_NEXT_DOCUMENT_NUMBER, status: DocumentStatus.SIGNED, type: DocumentType.SUPPLY_CONTRACT,
+    });
     const subscription = await restored.subscribe(dealChannel(saved.id));
     expect(subscription).toMatchObject({ epoch: restoredEpoch, kind: 'subscribed' });
     const cancelled = requireDeal((await restored.deals.cancelDeal({
@@ -266,7 +270,7 @@ test('keeps a draft cancelled before submission invisible to the supplier after 
   const supplier = await createDealWorkerRobot(supplierPage, DEAL_SUPPLIER);
   try {
     await expectDomainFailure(supplier.deals.getDeal({ dealId }), ErrorCode.NOT_FOUND);
-    expect((await supplier.deals.listDeals({})).deals).toEqual([]);
+    expect((await supplier.deals.listDeals({})).deals.map(deal => deal.id)).not.toContain(dealId);
     expect(await dealNotices(supplier, dealId)).toEqual([]);
     expect(await supplier.subscribe(dealChannel(dealId))).toMatchObject({ error: { code: ErrorCode.NOT_FOUND }, kind: 'denied' });
   }

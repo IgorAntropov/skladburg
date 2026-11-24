@@ -19,12 +19,19 @@ export const useVisibleNotificationsQuery = (): UseQueryResult<ListNotifications
 
   const select = useCallback((response: ListNotificationsResponse): ListNotificationsResponse => {
     const permissions = session?.permissions ?? [];
-    const canViewProposals = error === null && organizationId !== undefined && session?.actingOrganizationId === organizationId
+    const canViewMarketplace = error === null && organizationId !== undefined && session?.actingOrganizationId === organizationId
       && session.memberships.some(membership => membership.organizationId === organizationId)
-      && isPermissionGranted(permissions, PermissionCode.AUTO_ORDER_VIEW, ORGANIZATION_SCOPE)
       && isPermissionGranted(permissions, PermissionCode.MARKETPLACE_VIEW, ORGANIZATION_SCOPE);
+    const canViewProposals = canViewMarketplace && isPermissionGranted(permissions, PermissionCode.AUTO_ORDER_VIEW, ORGANIZATION_SCOPE);
+    const canViewPromotions = canViewMarketplace && isPermissionGranted(permissions, PermissionCode.PROMOTION_VIEW, ORGANIZATION_SCOPE);
     let hiddenUnread = 0;
     const notifications = response.notifications.filter(({ params, readAt }) => {
+      if (params.case === 'expiryPromotionAvailable') {
+        if (!canViewPromotions && readAt === undefined) {
+          hiddenUnread++;
+        }
+        return canViewPromotions;
+      }
       if (params.case !== 'replenishmentProposalReady') {
         return true;
       }

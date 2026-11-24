@@ -49,7 +49,7 @@ test.describe('deal negotiation', () => {
 
     const address = await customer.createDraft(MOSCOW_WAREHOUSE_ID, '480');
     await customer.expectStatus(DealStatus.DRAFT);
-    await supplier.expectDraftsPrivate();
+    await supplier.expectDraftsPrivate(address);
 
     await navigation.reload();
     await navigation.expectAddress(address);

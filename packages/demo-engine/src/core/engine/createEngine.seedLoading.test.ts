@@ -122,6 +122,7 @@ afterEach(async () => {
   vi.doUnmock('../seed/seedDealHistory');
   vi.doUnmock('../seed/seedSnapshot');
   vi.doUnmock('../seed/seedSnapshotWithTopology');
+  vi.doUnmock('./loadDemoSeedHistory');
   vi.restoreAllMocks();
 });
 
@@ -371,12 +372,14 @@ describe('engine seed loading', () => {
     deepStrictEqual(await storage.load(), snapshot);
   });
 
-  it('classifies a failed seed import before replacing an incompatible snapshot', async () => {
+  it.each([
+    '../seed/seedSnapshot', './loadDemoSeedHistory',
+  ])('classifies a failed import of %s before replacing an incompatible snapshot', async (seedModule) => {
     const snapshot = createSeedSnapshot();
     const stored = { ...snapshot, meta: { ...snapshot.meta, seedVersion: snapshot.meta.seedVersion - 1 } };
     const storage = createMemoryStorage(stored);
     const replaceAll = vi.spyOn(storage, 'replaceAll');
-    vi.doMock('../seed/seedSnapshot', () => {
+    vi.doMock(seedModule, () => {
       throw new Error('Seed chunk is unavailable');
     });
 

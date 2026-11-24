@@ -17,6 +17,7 @@ import {
 import { DealNotice } from '@skladburg/contracts/notification/v1/notification';
 
 import type { IModuleRuntime } from '../moduleRuntime';
+import type { requirePromotionConfirmation } from '../wms/expiryPromotionOrder';
 import type { reserveOutboundStock } from '../wms/outboundReservation';
 import type { DealAvailabilityValue } from './dealCatalog';
 
@@ -38,6 +39,7 @@ export const createDealNegotiationHandlers = (
   runtime: IModuleRuntime,
   availabilityFor: DealAvailabilityValue | undefined,
   reserveStock: typeof reserveOutboundStock | undefined,
+  confirmPromotion: typeof requirePromotionConfirmation | undefined,
 ): Pick<
   ServiceImpl<typeof DealService>, 'acceptCounterOffer' | 'confirmDeal' | 'counterDeal' | 'submitDeal'
 > => ({
@@ -79,7 +81,8 @@ export const createDealNegotiationHandlers = (
       const next = clone(DealSchema, deal);
       next.shipFromWarehouseId = request.shipFromWarehouseId;
       next.deadlines = createDealDeadlines(runtime, transaction, next, 'clear');
-      reserveStock?.(transaction, runtime, next, caller.user.id);
+      const batchId = confirmPromotion?.(runtime, transaction, next);
+      reserveStock?.(transaction, runtime, next, caller.user.id, batchId);
       return next;
     },
     headers: context.requestHeader,

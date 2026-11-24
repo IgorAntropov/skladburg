@@ -45,6 +45,7 @@ export const planOutboundStock = (
   warehouseId: string,
   lines: readonly OutboundDemandLineValue[],
   worldTimeMs: number,
+  batchId?: string,
 ): OutboundPlanValue => {
   const { desiredDate, supplierOrganizationId: tenantId } = deal;
   const warehouse = reader.get('warehouses', warehouseId);
@@ -67,6 +68,9 @@ export const planOutboundStock = (
   const candidates = new Map<string, UnitCandidateValue[]>();
   for (const record of reader.listBy('stockBalances', 'scopeId', warehouseId)) {
     const balance = readStockBalance(record, tenantId, runtime.errors);
+    if (batchId !== undefined && balance.lines.some(line => line.batch?.id !== batchId)) {
+      continue;
+    }
     const unit = describeAvailableUnit(balance, date);
     if (unit !== undefined && demands.has(unit.productId)) {
       const units = candidates.get(unit.productId) ?? [];

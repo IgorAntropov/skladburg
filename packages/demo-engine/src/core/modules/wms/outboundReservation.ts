@@ -69,6 +69,7 @@ export const reserveOutboundStock = (
   runtime: IModuleRuntime,
   deal: Deal,
   actorUserId: string,
+  batchId?: string,
 ): void => {
   const warehouseId = deal.shipFromWarehouseId;
   if (!runtime.wmsOutboundWarehouseIds?.has(warehouseId)) {
@@ -79,7 +80,7 @@ export const reserveOutboundStock = (
   }
 
   const tenantId = deal.supplierOrganizationId;
-  const plan = planOutboundStock(transaction, runtime, deal, warehouseId, deal.lines, transaction.worldTimeMs);
+  const plan = planOutboundStock(transaction, runtime, deal, warehouseId, deal.lines, transaction.worldTimeMs, batchId);
   if (plan.kind === 'unavailable') {
     throw runtime.errors.unavailable();
   }

@@ -20,6 +20,8 @@ import "wms/v1/warehouse_sensor_alert_events.proto";
 import "wms/v1/warehouse_staff_presence_events.proto";
 import "wms/v1/yard_queue_policy_events.proto";
 
+message ExpiryPromotionsChanged {}
+
 message Event {
   string channel = 1;
   uint64 seq = 2;
@@ -45,5 +47,6 @@ message Event {
     wms.v1.WarehouseEquipmentChanged warehouse_equipment_changed = 26;
     wms.v1.WarehouseSensorAlertsChanged warehouse_sensor_alerts_changed = 27;
     wms.v1.ReplenishmentPolicyChanged replenishment_policy_changed = 28;
+    ExpiryPromotionsChanged expiry_promotions_changed = 29;
   }
 }

@@ -81,6 +81,7 @@ const createOverlays = (tables: TablesValue): OverlaysValue => ({
   documentNumbers: tables.documentNumbers.createOverlay(),
   documents: tables.documents.createOverlay(),
   drivers: tables.drivers.createOverlay(),
+  expiryPromotions: tables.expiryPromotions.createOverlay(),
   idempotency: tables.idempotency.createOverlay(),
   importJobs: tables.importJobs.createOverlay(),
   listingPrices: tables.listingPrices.createOverlay(),

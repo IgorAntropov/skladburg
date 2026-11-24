@@ -9,12 +9,14 @@ import type { DealEditorProps } from './dealInspectorTypes';
 
 import { useChooseDealDeliveryForm } from '../../api/commands/useChooseDealDeliveryForm';
 import { useDealCommandAccess } from '../../api/commands/useDealCommandAccess';
+import { isPromotionDeal } from '../../lib/isPromotionDeal';
 import { DealEditorForm } from './DealEditorForm';
 
 export const DealDeliveryForm = ({ deal, isCurrentAction, onClose, onRefresh, onUpdated, t }: DealEditorProps): ReactElement => {
   const access = useDealCommandAccess(DealService.method.chooseDelivery);
   const form = useChooseDealDeliveryForm({ deal, onRefresh, onUpdated });
   const hasSupplierDelivery = deal.deliveryTotal !== undefined;
+  const canChangeDeliveryMethod = !isPromotionDeal(deal);
 
   return (
     <DealEditorForm
@@ -32,8 +34,8 @@ export const DealDeliveryForm = ({ deal, isCurrentAction, onClose, onRefresh, on
       version={deal.version}
     >
       <SelectField {...form.getFieldProps('deliveryMethod')} isOptional={false} label={t('dealInspector.delivery')}>
-        <option value="" />
-        <option value={String(DeliveryMethod.CUSTOMER)}>{t('dealInspector.deliveryCustomer')}</option>
+        {canChangeDeliveryMethod && <option value="" />}
+        {canChangeDeliveryMethod && <option value={String(DeliveryMethod.CUSTOMER)}>{t('dealInspector.deliveryCustomer')}</option>}
         {hasSupplierDelivery && <option value={String(DeliveryMethod.SUPPLIER)}>{t('dealInspector.deliverySupplier')}</option>}
       </SelectField>
     </DealEditorForm>

@@ -3,15 +3,17 @@ import type {
   DescMethodUnary,
   MessageShape,
 } from '@bufbuild/protobuf';
-import type {
-  Deal,
-  DealStatus,
-} from '@skladburg/contracts/deal/v1/deal';
+import type { Deal } from '@skladburg/contracts/deal/v1/deal';
 import type { DealNotice } from '@skladburg/contracts/notification/v1/notification';
 
 import { create } from '@bufbuild/protobuf';
 import { timestampFromMs } from '@bufbuild/protobuf/wkt';
-import { DealTransitionSchema } from '@skladburg/contracts/deal/v1/deal';
+import { EntityKind } from '@skladburg/contracts/common/v1/entity';
+import {
+  DealSource,
+  DealStatus,
+  DealTransitionSchema,
+} from '@skladburg/contracts/deal/v1/deal';
 import { DealChange } from '@skladburg/contracts/deal/v1/deal_events';
 import { ProfileKind } from '@skladburg/contracts/organization/v1/organization';
 
@@ -20,6 +22,7 @@ import type { IStateTransaction } from '../../state/index';
 import type { IModuleRuntime } from '../moduleRuntime';
 import type { DealCommand } from './dealMachine';
 
+import { publishExpiryPromotionsChanged } from '../wms/expiryPromotionEvents';
 import {
   dealActorRoleName,
   readVisibleDeal,
@@ -79,6 +82,12 @@ export const writeUserDealTransition = (
   }));
   transaction.put('deals', next);
   publishDealEffects(runtime, transaction, next, transition.notice, transition.change, caller.organizationId);
+  if (next.source === DealSource.PROMOTION && (next.status === DealStatus.CANCELLED || next.status === DealStatus.REJECTED)) {
+    const [promotion] = transaction.listBy('expiryPromotions', 'dealId', next.id);
+    if (promotion !== undefined) {
+      publishExpiryPromotionsChanged(transaction, runtime.outbox, promotion);
+    }
+  }
 };
 
 export const runDealCommand = <TInput extends DescMessage, TOutput extends DescMessage>(
@@ -91,6 +100,9 @@ export const runDealCommand = <TInput extends DescMessage, TOutput extends DescM
     handler: () => {
       const deal = readVisibleDeal(transaction, runtime.errors, input.request.dealId, caller);
       const transition = dealMachine.requireTransition(runtime.errors, input.command, deal, input.request.expectedVersion);
+      if (deal.source === DealSource.PROMOTION && (input.command === 'counterDeal' || input.command === 'publishTransportRequest')) {
+        throw runtime.errors.invalidTransition(EntityKind.DEAL, DealStatus[deal.status], DealStatus[transition.status]);
+      }
       const actorSide = deal.customerOrganizationId === caller.organizationId ? 'customer' : 'supplier';
       if (transition.side !== 'either' && transition.side !== actorSide) {
         throw runtime.errors.permissionDenied(transition.permission);

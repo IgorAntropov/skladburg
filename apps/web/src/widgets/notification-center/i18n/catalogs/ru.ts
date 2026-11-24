@@ -22,6 +22,7 @@ export const catalog = {
   'notification.message.deal.received': 'Новый заказ №\u00a0{dealNumber} от компании «{counterpartyName}»',
   'notification.message.deal.rejected': 'Заказ №\u00a0{dealNumber} с компанией «{counterpartyName}» отклонён',
   'notification.message.deal.shipped': 'Заказ №\u00a0{dealNumber} от компании «{counterpartyName}» отгружен',
+  'notification.message.expiryPromotionAvailable': 'Акция на товар «{product}». Посмотрите цену и срок доставки',
   'notification.message.partnerVerified': 'Компания «{organizationName}» проверена, уровень {verificationLevel}',
   'notification.message.replenishmentProposalReady': 'Готово предложение автозаказа. Проверьте условия поставки',
   'notification.message.supportAccessRequested': 'Поддержка просит доступ к данным компании по обращению №\u00a0{ticketNumber}',

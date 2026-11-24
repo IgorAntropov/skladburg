@@ -7,6 +7,7 @@ import { SafeDealPaymentStatus } from '@skladburg/contracts/payment/v1/payment';
 
 import {
   FOREIGN_NETWORK_SITE,
+  FRESH_SUPPLIER_NEXT_DOCUMENT_NUMBER,
   GOLDEN_APPLES,
   OWN_NETWORK_SITES,
   PERSONAS,
@@ -76,16 +77,16 @@ test('signs documents and settles a pickup deal across two tabs', async ({ brows
       await supplierFolder.expectNoAxeViolationsOnDocument();
     }
     await supplierFolder.signDocument();
-    await customerFolder.expectDocument(type, DocumentStatus.APPROVED, 1);
+    await customerFolder.expectDocument(type, DocumentStatus.APPROVED, FRESH_SUPPLIER_NEXT_DOCUMENT_NUMBER);
     await supplierFolder.expectSignatureCount(1);
     await supplierFolder.closeDocument();
     await customerFolder.openDocument(type);
     await customerFolder.expectSignatureCount(1);
     await customerFolder.signDocument();
-    await supplierFolder.expectDocument(type, DocumentStatus.SIGNED, 1);
+    await supplierFolder.expectDocument(type, DocumentStatus.SIGNED, FRESH_SUPPLIER_NEXT_DOCUMENT_NUMBER);
     await customerFolder.expectSignatureCount(2);
     await customerFolder.closeDocument();
-    await customerFolder.expectDocument(type, DocumentStatus.SIGNED, 1);
+    await customerFolder.expectDocument(type, DocumentStatus.SIGNED, FRESH_SUPPLIER_NEXT_DOCUMENT_NUMBER);
   }
 
   await customerFolder.openInvoiceFromSearch();

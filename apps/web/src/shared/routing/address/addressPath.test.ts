@@ -85,6 +85,7 @@ describe('parseAddressPath round trip', () => {
       dashboard: 'network',
       deal: 'deals',
       document: 'deals',
+      expiry_promotion: 'catalog',
       handling_unit: 'warehouse',
       listing: 'catalog',
       organization: 'network',

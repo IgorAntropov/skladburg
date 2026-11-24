@@ -21,6 +21,7 @@ enum NotificationKind {
   NOTIFICATION_KIND_DEAL_UPDATE = 7;
   NOTIFICATION_KIND_WAREHOUSE_SENSOR_ALERT = 8;
   NOTIFICATION_KIND_REPLENISHMENT_PROPOSAL_READY = 9;
+  NOTIFICATION_KIND_EXPIRY_PROMOTION_AVAILABLE = 10;
 }
 
 enum DealNotice {
@@ -90,6 +91,11 @@ message ReplenishmentProposalReadyParams {
   string product_id = 2;
 }
 
+message ExpiryPromotionAvailableParams {
+  string promotion_id = 1;
+  string product_name = 2;
+}
+
 message Notification {
   string id = 1;
   string organization_id = 2;
@@ -106,6 +112,7 @@ message Notification {
     DealUpdateParams deal_update = 15;
     common.v1.WarehouseSensorAlert warehouse_sensor_alert = 16;
     ReplenishmentProposalReadyParams replenishment_proposal_ready = 17;
+    ExpiryPromotionAvailableParams expiry_promotion_available = 18;
   }
   repeated common.v1.ObjectLink links = 7 [(buf.validate.field).repeated.max_items = 3];
 }

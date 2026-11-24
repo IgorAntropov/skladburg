@@ -13,6 +13,7 @@ import {
   ChooseDeliveryResponseSchema,
   DealSchema,
   DealService,
+  DealSource,
   DealStatus,
   GetDealResponseSchema,
   ListDealsResponseSchema,
@@ -106,6 +107,7 @@ export const createDealService = (runtime: IModuleRuntime): ServiceImpl<typeof D
         command: 'chooseDelivery',
         handle: (transaction, _caller, deal) => {
           if (deal.deliveryMethod === DeliveryMethod.EXCHANGE || request.deliveryMethod === DeliveryMethod.EXCHANGE
+            || (deal.source === DealSource.PROMOTION && request.deliveryMethod !== DeliveryMethod.SUPPLIER)
             || (request.deliveryMethod === DeliveryMethod.SUPPLIER && deal.deliveryTotal === undefined)) {
             failDealValidation(runtime.errors, 'delivery_method', 'deal.delivery_method.unavailable');
           }

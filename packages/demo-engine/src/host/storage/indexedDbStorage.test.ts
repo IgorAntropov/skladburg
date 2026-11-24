@@ -9,6 +9,10 @@ import { createClient } from '@connectrpc/connect';
 import { ProductSchema } from '@skladburg/contracts/catalog/v1/catalog';
 import { WarehouseSensorAlertSchema } from '@skladburg/contracts/common/v1/warehouse_sensor_alert';
 import {
+  ExpiryPromotionDecision,
+  WarehouseExpiryPromotionService,
+} from '@skladburg/contracts/wms/v1/expiry_promotion';
+import {
   ReceivingTaskSchema,
   ReceivingTaskStatus,
   YardAdmissionStatus,
@@ -548,6 +552,44 @@ const storePreviousWorld = async (
 };
 
 describe('createIndexedDbStorage over a database of the previous version', () => {
+  it('adds expiry promotions to v28 and restores the supplier decision after restarting', async () => {
+    const factory = new IDBFactory();
+    const options = { epoch: TEST_ENGINE_EPOCH, isDemoWarehouseEnabled: true, realTime: createFakeRealTime() };
+    const memory = createMemoryStorage();
+    const initial = await createEngine({ ...options, storage: memory });
+    const saved = await memory.load();
+    if (saved === undefined) {
+      throw new Error('Missing previous world');
+    }
+    await storePreviousWorld(factory, 28, { ...saved, schemaVersion: 34 }, ['expiryPromotions']);
+    const storage = await openStorage(factory);
+    const engine = await createEngine({ ...options, storage });
+    expect(await storage.load()).toEqual(saved);
+
+    const warehouseId = SeedWarehouseId.SUPPLIER_1_WAREHOUSE_2;
+    const caller = createEngineCaller(initial).options(SeedUserId.ADMIN_2, SeedOrganizationId.SUPPLIER_1);
+    const promotions = createClient(WarehouseExpiryPromotionService, createEngineTransport(engine, true));
+    const { items } = await promotions.listWarehouseExpiryPromotions({ warehouseId }, caller);
+    const risk = items.find(item => item.offer !== undefined);
+    if (risk?.offer === undefined) {
+      throw new Error('Missing demo promotion');
+    }
+    await promotions.decideExpiryPromotion({
+      batchId: risk.batchId, decision: ExpiryPromotionDecision.APPROVED, expectedVersion: 0n, idempotencyKey: WAREHOUSE_KEY,
+      proposalToken: risk.offer.proposalToken, warehouseId,
+    }, caller);
+    storage.close();
+
+    const reopened = await openStorage(factory);
+    const restored = await createEngine({ ...options, storage: reopened });
+    const restoredClient = createClient(WarehouseExpiryPromotionService, createEngineTransport(restored, true));
+    const response = await restoredClient.listWarehouseExpiryPromotions({ warehouseId }, caller);
+    expect(response.items.find(item => item.batchId === risk.batchId)).toMatchObject({
+      decision: ExpiryPromotionDecision.APPROVED, decisionVersion: 1n,
+    });
+    reopened.close();
+  });
+
   it('migrates a positive saved limit as off and preserves a manual receipt from v27', async () => {
     const factory = new IDBFactory();
     const options = { epoch: TEST_ENGINE_EPOCH, isDemoWarehouseEnabled: true, realTime: createFakeRealTime() };

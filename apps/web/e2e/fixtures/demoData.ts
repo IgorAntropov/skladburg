@@ -49,6 +49,11 @@ export const PERSONAS = {
     organizationName: 'Яблоневый край',
     sections: TRADING_SECTIONS,
   },
+  promotionCustomer: {
+    id: 'd4020008-0000-4000-8000-000000000000',
+    organizationName: 'Ягодная пристань',
+    sections: TRADING_SECTIONS,
+  },
 } as const satisfies Record<string, PersonaValue>;
 
 export const NOTIFICATION_IDS = {
@@ -56,6 +61,8 @@ export const NOTIFICATION_IDS = {
   freshCustomerSupplier1: 'b0000002-0000-4000-8000-000000000000',
   freshCustomerSupplier2: 'b0000001-0000-4000-8000-000000000000',
 } as const;
+
+export const FRESH_SUPPLIER_NEXT_DOCUMENT_NUMBER = 2;
 
 export const RU_CATALOG_DIGEST_GREETING = 'Здравствуйте! Вот что у вас сейчас';
 
@@ -141,7 +148,7 @@ export const FAR_NETWORK_SITE = {
 
 export const UNKNOWN_NETWORK_SITE_ID = 'f7000001-0000-4000-8000-000000000000';
 
-export const NETWORK_SITE_COUNT = 12;
+export const NETWORK_SITE_COUNT = 13;
 
 export const NETWORK_CITY_COUNT = 9;
 
@@ -157,6 +164,7 @@ export const DIRECTORY_ORGANIZATIONS = {
   carrier2: { id: '10000008-0000-4000-8000-000000000000', inn: '0000001082', logoKey: 'carrier-2', name: 'Широкий путь' },
   customer1: { id: '10000001-0000-4000-8000-000000000000', inn: '0000001011', logoKey: 'customer-1', name: 'Тёплый угол' },
   customer2: { id: '10000005-0000-4000-8000-000000000000', inn: '0000001050', logoKey: 'customer-2', name: 'Каменный двор' },
+  promotionCustomer: { id: 'd4020001-0000-4000-8000-000000000000', inn: '0000001195', logoKey: '', name: 'Ягодная пристань' },
   supplier1: { id: '10000002-0000-4000-8000-000000000000', inn: '0000001029', logoKey: 'supplier-1', name: 'Яблоневый край' },
   supplier2: { id: '10000003-0000-4000-8000-000000000000', inn: '0000001036', logoKey: 'supplier-2', name: 'Белое поле' },
   supplier3: { id: '10000006-0000-4000-8000-000000000000', inn: '0000001068', logoKey: 'supplier-3', name: 'Прокатный ряд' },
@@ -181,6 +189,7 @@ export const DIRECTORY_VISIBLE_ORGANIZATIONS: readonly DirectoryOrganizationValu
   DIRECTORY_ORGANIZATIONS.supplier6,
   DIRECTORY_ORGANIZATIONS.carrier2,
   DIRECTORY_ORGANIZATIONS.supplier1,
+  DIRECTORY_ORGANIZATIONS.promotionCustomer,
 ];
 
 export const DAIRY_SPHERE_ID = '50000002-0000-4000-8000-000000000000';

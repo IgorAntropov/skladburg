@@ -48,7 +48,8 @@ export const NotificationRow = ({ notification, onLinkClick, onTabRequest, t }: 
   const timeText = occurredAtMs === undefined ? '' : formatDateTime(occurredAtMs, { format: TIME_FORMAT, timeZone: userTimeZone });
   const formatTime = (instantMs: number): string => formatDateTime(instantMs, { timeZone: userTimeZone });
   const isChatOpenable = notification.params.case === 'supportReply' && onTabRequest !== undefined;
-  const hasActions = notification.links.length > 0 || notification.params.case === 'replenishmentProposalReady' || isChatOpenable;
+  const hasActions = notification.links.length > 0 || notification.params.case === 'replenishmentProposalReady'
+    || notification.params.case === 'expiryPromotionAvailable' || isChatOpenable;
   const RowActions = state.kind === 'loaded' ? state.module.NotificationRowActions : undefined;
   const isActionsError = hasActions && state.kind === 'failed';
   const dateTimeValue = occurredAtMs === undefined ? undefined : new Date(occurredAtMs).toISOString();

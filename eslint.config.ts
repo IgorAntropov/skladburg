@@ -99,8 +99,10 @@ const lazyWarehouseReplenishmentProposalFiles = [
   'apps/web/src/pages/warehouse/ui/workspace/WarehouseReplenishmentProposal.tsx',
 ];
 const lazyWarehouseExpiryPromotionFiles = [
+  'apps/web/src/pages/warehouse/api/useDecideExpiryPromotion.ts',
   'apps/web/src/pages/warehouse/api/useWarehouseExpiryPromotions.ts',
   'apps/web/src/pages/warehouse/i18n/expiryPromotionsRu.ts',
+  'apps/web/src/pages/warehouse/ui/workspace/WarehouseExpiryPromotionDecision.tsx',
   'apps/web/src/pages/warehouse/ui/workspace/WarehouseExpiryPromotions.tsx',
 ];
 const lazyWarehouseYardDispatchFormFiles = [
@@ -545,7 +547,8 @@ const warehouseReplenishmentProposalChunkLazyRestriction: LazyModuleRestrictionV
 };
 const warehouseExpiryPromotionChunkLazyRestriction: LazyModuleRestrictionValue = {
   moduleLabel: 'the warehouse expiry promotion chunk',
-  regex: '(^|/)(WarehouseExpiryPromotions|useWarehouseExpiryPromotions|expiryPromotionsRu)(\\.[^/]+)?$',
+  regex: '(^|/)(WarehouseExpiryPromotion(?:s|Decision)|'
+    + 'use(?:WarehouseExpiryPromotions|DecideExpiryPromotion)|expiryPromotionsRu)(\\.[^/]+)?$',
 };
 const warehouseYardDispatchChunkLazyRestriction: LazyModuleRestrictionValue = {
   moduleLabel: 'the warehouse yard dispatch chunk',

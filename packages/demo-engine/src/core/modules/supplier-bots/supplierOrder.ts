@@ -72,12 +72,13 @@ export const planSupplierOrder = (
   let counter: SupplierOrderValue | undefined;
   for (const warehouse of warehouses) {
     const stocks = listings.map(entry => ({ ...entry, available: getStock(entry.availability, warehouse.id) }));
-    const canConfirmOrigin = deal.source !== DealSource.AUTO_ORDER || warehouse.id === deal.shipFromWarehouseId;
+    const isOriginFixed = deal.source === DealSource.AUTO_ORDER || deal.source === DealSource.PROMOTION;
+    const canConfirmOrigin = !isOriginFixed || warehouse.id === deal.shipFromWarehouseId;
     if (canConfirmOrigin && stocks.every(({ available, line }) => available >= line.quantity)
       && canFulfill?.(warehouse.id, deal.lines) !== false) {
       return { kind: 'confirm', warehouseId: warehouse.id };
     }
-    if (counter === undefined) {
+    if (counter === undefined && deal.source !== DealSource.PROMOTION) {
       const counterLines = stocks.flatMap(({ available, line, listing }) => {
         const change = buildCounterLine(reader, listing, line.id, line.quantity, available);
         return change === undefined ? [] : [{ change, listingId: listing.id, quantity: change.quantity }];

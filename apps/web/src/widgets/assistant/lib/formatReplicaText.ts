@@ -54,6 +54,9 @@ const formatNotification = (
         dealNumber: String(dealNumber),
       });
     }
+    case 'expiryPromotionAvailable':
+    case undefined:
+      return t('assistant.replica.unknown');
     case 'partnerVerified': {
       const { organizationName, verificationLevel } = params.value;
 
@@ -68,8 +71,6 @@ const formatNotification = (
 
       return t('assistant.replica.supportReply', { ticketNumber: String(ticketNumber) });
     }
-    case undefined:
-      return t('assistant.replica.unknown');
     case 'verificationNextLevel': {
       const { currentLevel, nextLevel } = params.value;
 

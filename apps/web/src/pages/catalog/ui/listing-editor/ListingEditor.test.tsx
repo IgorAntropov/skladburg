@@ -38,6 +38,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import {
   afterEach,
@@ -529,9 +530,7 @@ describe('listing editor', () => {
       await waitFor(() => {
         expect(server.savePrice).toHaveBeenCalledTimes(1);
       });
-      await waitFor(() => {
-        expect(screen.getByTestId('listing-save-price').getAttribute('aria-busy')).toBeNull();
-      });
+      await within(screen.getByTestId('listing-price-form')).findByRole('status');
       act(() => {
         location.navigate('/catalog/other-listing');
       });

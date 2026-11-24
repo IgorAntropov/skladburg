@@ -16,6 +16,7 @@ import type { PersonaValue } from '../fixtures/demoData.ts';
 
 import {
   FOREIGN_NETWORK_SITE,
+  FRESH_SUPPLIER_NEXT_DOCUMENT_NUMBER,
   GOLDEN_APPLES,
   OWN_NETWORK_SITES,
   PERSONAS,
@@ -183,11 +184,11 @@ export const fundExchangeTrip = async ({
   for (const type of DOCUMENT_TYPES) {
     await supplierFolder.openDocument(type);
     await supplierFolder.signDocument();
-    await customerFolder.expectDocument(type, DocumentStatus.APPROVED, 1);
+    await customerFolder.expectDocument(type, DocumentStatus.APPROVED, FRESH_SUPPLIER_NEXT_DOCUMENT_NUMBER);
     await supplierFolder.closeDocument();
     await customerFolder.openDocument(type);
     await customerFolder.signDocument();
-    await supplierFolder.expectDocument(type, DocumentStatus.SIGNED, 1);
+    await supplierFolder.expectDocument(type, DocumentStatus.SIGNED, FRESH_SUPPLIER_NEXT_DOCUMENT_NUMBER);
     await customerFolder.closeDocument();
   }
 

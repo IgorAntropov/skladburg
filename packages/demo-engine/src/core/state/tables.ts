@@ -121,6 +121,7 @@ import type {
   StoredObjectValue,
   StoredRecordValue,
 } from '../ports/index';
+import type { ExpiryPromotionRecordValue } from './expiryPromotionRecord';
 import type {
   DemoPersonaValue,
   IdempotencyRecordValue,
@@ -150,6 +151,11 @@ import {
   parseImportRecord,
   serializeImportRecord,
 } from '../modules/import/importRecords';
+import {
+  expiryPromotionBatchKey,
+  parseExpiryPromotionRecord,
+  serializeExpiryPromotionRecord,
+} from './expiryPromotionRecord';
 import {
   parseDemoPersona,
   parseIdempotencyRecord,
@@ -208,6 +214,7 @@ export interface TableIndexesValue {
   documentNumbers: never;
   documents: 'dealId';
   drivers: 'tenantId';
+  expiryPromotions: 'batch' | 'dealId';
   idempotency: never;
   importJobs: 'tenantId';
   listingPrices: 'tenantId';
@@ -266,6 +273,7 @@ export interface TableRecordsValue {
   documentNumbers: DocumentNumberSequence;
   documents: Document;
   drivers: Driver;
+  expiryPromotions: ExpiryPromotionRecordValue;
   idempotency: IdempotencyRecordValue;
   importJobs: ImportRecordValue;
   listingPrices: ListingPrice;
@@ -369,6 +377,10 @@ export const TABLE_DEFINITIONS: TableDefinitionsValue = {
   documentNumbers: defineMessageTable(DocumentNumberSequenceSchema, sequence => sequence.id, {}),
   documents: defineMessageTable(DocumentSchema, document => document.id, { dealId: document => document.dealId }),
   drivers: defineMessageTable(DriverSchema, driver => driver.id, { tenantId: driver => driver.tenantId }),
+  expiryPromotions: {
+    ...defineRecordTable(parseExpiryPromotionRecord, serializeExpiryPromotionRecord),
+    indexKeys: { batch: record => expiryPromotionBatchKey(record.warehouseId, record.batchId), dealId: record => record.dealId },
+  },
   idempotency: defineRecordTable(parseIdempotencyRecord, serializeIdempotencyRecord),
   importJobs: {
     ...defineRecordTable(parseImportRecord, serializeImportRecord),

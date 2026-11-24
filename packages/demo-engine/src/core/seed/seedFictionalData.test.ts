@@ -32,6 +32,10 @@ import {
 import { createRequestValidator } from '../validation/index';
 import { listVisibleMapSites } from '../visibility/index';
 import {
+  addSeedExpiryPromotionCustomer,
+  EXPIRY_PROMOTION_HISTORY_ROUTE,
+} from './seedExpiryPromotionHistory';
+import {
   SeedOrganizationId,
   SeedPersonaId,
   SeedWarehouseId,
@@ -70,6 +74,22 @@ const isTimeZoneExisting = (timeZone: string): boolean => {
 const readFirstName = (displayName: string): string => displayName.split(' ')[0] ?? '';
 
 const createSeedReader = (): IStateReader => createEngineState(createSeedSnapshot()).read;
+
+it('uses valid fictitious identifiers and bank details for the promotion customer', () => {
+  const { organizationId } = EXPIRY_PROMOTION_HISTORY_ROUTE.customer;
+  const { read } = createEngineState(addSeedExpiryPromotionCustomer(createSeedSnapshot()));
+  const organization = read.get('organizations', organizationId);
+  const bank = read.get('organizationRequisites', organizationId)?.bank;
+  if (organization === undefined || bank === undefined) {
+    throw new Error('Missing fictional promotion customer');
+  }
+  expect(organization.inn.slice(0, 2)).toBe('00');
+  expect(organization.ogrn.slice(3, 5)).toBe('00');
+  expect(isInnValid(organization.inn)).toBe(true);
+  expect(isOgrnValid(organization.ogrn)).toBe(true);
+  expect(isKppValid(organization.kpp)).toBe(true);
+  expect(isSettlementAccountValid(bank.bik, bank.settlementAccount)).toBe(true);
+});
 
 describe('seed organization identifiers', () => {
   const organizations = createSeedRecords().organizations;

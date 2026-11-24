@@ -94,7 +94,7 @@ export const recordStockMovement = (
     throw errors.internal();
   }
 
-  const { warehouseId } = handlingUnit;
+  const { sscc, tenantId, warehouseId } = handlingUnit;
   const { isEventDeferred, lines, ...movementBasis } = basis;
   const occurredAt = timestampFromMs(transaction.worldTimeMs);
   const movement = create(StockMovementSchema, {
@@ -104,7 +104,7 @@ export const recordStockMovement = (
     id,
     lines: lines ?? balance.lines,
     occurredAt,
-    tenantId: handlingUnit.tenantId,
+    tenantId,
     toCellId: balance.cellId,
     toReceivingAreaId: balance.receivingAreaId,
     warehouseId,
@@ -113,7 +113,7 @@ export const recordStockMovement = (
   transaction.put('stockBalances', {
     bytes: toBinary(StockBalanceSchema, balance),
     id: handlingUnit.id,
-    lookupKey: buildSsccKey(handlingUnit.tenantId, handlingUnit.sscc),
+    lookupKey: buildSsccKey(tenantId, sscc),
     scopeId: warehouseId,
   });
   transaction.put('stockMovements', {
@@ -122,7 +122,7 @@ export const recordStockMovement = (
     lookupKey: String(timestampMs(occurredAt)),
     scopeId: warehouseId,
   });
-  if (isEventDeferred !== true) {
+  if (!isEventDeferred) {
     publishStockChanged(transaction, outbox, warehouseId);
   }
 
@@ -131,12 +131,12 @@ export const recordStockMovement = (
 
 export const publishStockAvailabilityChanged = (
   transaction: IStateTransaction,
-  runtime: Pick<IModuleRuntime, 'outbox' | 'wmsOutboundWarehouseIds'>,
+  { outbox, wmsOutboundWarehouseIds }: Pick<IModuleRuntime, 'outbox' | 'wmsOutboundWarehouseIds'>,
   warehouseId: string,
   tenantId: string,
 ): void => {
-  publishStockChanged(transaction, runtime.outbox, warehouseId);
-  if (runtime.wmsOutboundWarehouseIds?.has(warehouseId) === true) {
-    createCatalogChangePublisher(runtime.outbox)(transaction, tenantId, true);
+  publishStockChanged(transaction, outbox, warehouseId);
+  if (wmsOutboundWarehouseIds?.has(warehouseId)) {
+    createCatalogChangePublisher(outbox)(transaction, tenantId, true);
   }
 };

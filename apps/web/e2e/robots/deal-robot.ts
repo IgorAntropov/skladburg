@@ -22,7 +22,7 @@ interface DealRobotValue {
   createDraft: (warehouseId: string, quantity: string, desiredDate?: string) => Promise<string>;
   discardCancellation: () => Promise<void>;
   expectCancellationReason: (reason: string) => Promise<void>;
-  expectDraftsPrivate: () => Promise<void>;
+  expectDraftsPrivate: (address: string) => Promise<void>;
   expectGoodsTotal: (amount: string) => Promise<void>;
   expectInMyQueue: (address: string) => Promise<void>;
   expectNoViolationsOfAccessibility: () => Promise<void>;
@@ -94,13 +94,11 @@ export const createDealRobot = (page: Page): DealRobotValue => {
     async expectCancellationReason(reason): Promise<void> {
       await expect(cancellationReason).toHaveValue(reason);
     },
-    async expectDraftsPrivate(): Promise<void> {
+    async expectDraftsPrivate(address): Promise<void> {
       for (const tab of TAB_IDS) {
         await getTab(tab).click();
         await expect(getTab(tab)).toHaveAttribute('aria-selected', 'true');
-        const group = getGroup(tab);
-        await expect(group.getByTestId('deals-empty')).toBeVisible();
-        await expect(group.getByTestId('deal-row')).toHaveCount(0);
+        await expect(getGroup(tab).getByTestId('deal-row').and(page.locator(`[href="${address}"]`))).toHaveCount(0);
       }
     },
     async expectGoodsTotal(amount: string): Promise<void> {

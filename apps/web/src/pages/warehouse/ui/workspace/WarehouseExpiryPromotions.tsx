@@ -5,9 +5,15 @@ import type { ReactElement } from 'react';
 
 import {
   ExpiryPromotionBlockReason,
+  ExpiryPromotionDecision,
   ExpiryPromotionForecastSource,
   ExpiryPromotionState,
 } from '@skladburg/contracts/wms/v1/expiry_promotion';
+import {
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 
 import { isReadAccessDenied } from '@/shared/api';
 import { useI18n } from '@/shared/i18n';
@@ -24,6 +30,7 @@ import { useWarehouseExpiryPromotions } from '../../api/useWarehouseExpiryPromot
 import { expiryPromotionsMessages } from '../../i18n/expiryPromotionsRu';
 import { warehouseStockForecastMessages } from '../../i18n/warehouseStockForecastRu';
 import { formatForecastQuantity } from '../../model/formatForecastValue';
+import { WarehouseExpiryPromotionDecision } from './WarehouseExpiryPromotionDecision';
 
 interface ExpiryFactProps {
   display: string;
@@ -33,7 +40,10 @@ interface ExpiryFactProps {
 }
 
 interface ExpiryPromotionRowProps {
+  isRefreshing: boolean;
   item: WarehouseExpiryPromotionRisk;
+  onRefresh: () => void;
+  warehouseId: string;
   warehouseText: WarehouseWorkTranslate;
 }
 
@@ -73,8 +83,11 @@ const ExpiryFact = ({ display, id, label, value }: ExpiryFactProps): ReactElemen
   </div>
 );
 
-const ExpiryPromotionRow = ({ item, warehouseText }: ExpiryPromotionRowProps): ReactElement => {
+const ExpiryPromotionRow = ({ isRefreshing, item, onRefresh, warehouseId, warehouseText }: ExpiryPromotionRowProps): ReactElement => {
   const { createSectionTranslator, formatCalendarDate, locale } = useI18n();
+  const decisionRef = useRef<HTMLParagraphElement>(null);
+  const shouldFocusDecision = useRef(false);
+  const [areTermsChanged, setAreTermsChanged] = useState(false);
   const t = createSectionTranslator(expiryPromotionsMessages);
   const quantityText = createSectionTranslator(warehouseStockForecastMessages);
   const number = new Intl.NumberFormat(locale);
@@ -101,6 +114,24 @@ const ExpiryPromotionRow = ({ item, warehouseText }: ExpiryPromotionRowProps): R
     { id: 'goods-total', label: 'expiryPromotions.goodsTotal', value: offer?.goodsTotal },
   ] as const;
   const isAtMinimum = offer?.minPrice !== undefined && offer.minPrice.amountMinor === offer.proposedPrice?.amountMinor;
+  const decision = item.decision === ExpiryPromotionDecision.APPROVED
+    ? t('expiryPromotions.approved')
+    : item.decision === ExpiryPromotionDecision.REJECTED ? t('expiryPromotions.rejected') : undefined;
+  const feedback = decision ?? (areTermsChanged ? t('expiryPromotions.termsChanged') : undefined);
+  const handleDecided = (): void => {
+    shouldFocusDecision.current = true;
+    onRefresh();
+  };
+  const handleTermsChanged = (): void => {
+    setAreTermsChanged(true);
+    onRefresh();
+  };
+  useLayoutEffect(() => {
+    if (shouldFocusDecision.current && decision !== undefined) {
+      decisionRef.current?.focus();
+      shouldFocusDecision.current = false;
+    }
+  }, [decision]);
   return (
     <li
       data-product-id={item.productId}
@@ -118,7 +149,7 @@ const ExpiryPromotionRow = ({ item, warehouseText }: ExpiryPromotionRowProps): R
           )}
         </div>
         <div className="text-sm">
-          <p className="font-medium">{status}</p>
+          {decision === undefined && <p className="font-medium">{status}</p>}
           {reason !== undefined && <p>{t(reason)}</p>}
         </div>
         <dl className="divide-y divide-line text-sm">
@@ -184,6 +215,25 @@ const ExpiryPromotionRow = ({ item, warehouseText }: ExpiryPromotionRowProps): R
             {isAtMinimum && <p className="mt-1 text-sm text-on-panel-muted">{t('expiryPromotions.minimumReached')}</p>}
           </div>
         )}
+        {offer !== undefined && decision === undefined && (
+          <WarehouseExpiryPromotionDecision
+            isRefreshing={isRefreshing}
+            item={item}
+            key={offer.proposalToken}
+            onDecided={handleDecided}
+            onTermsChanged={handleTermsChanged}
+            warehouseId={warehouseId}
+          />
+        )}
+        <p
+          aria-live="polite"
+          className={feedback === undefined ? 'sr-only' : 'text-sm font-semibold'}
+          data-testid="promotion-decision"
+          ref={decisionRef}
+          tabIndex={-1}
+        >
+          {feedback}
+        </p>
       </Card>
     </li>
   );
@@ -214,7 +264,16 @@ export const WarehouseExpiryPromotions = ({ t: warehouseText, warehouse }: Wareh
                 <p className="text-sm text-on-panel-muted">{t('expiryPromotions.asOf', { date: formatCalendarDate(localDate) })}</p>
               )}
               <ul className="grid min-w-0 gap-3 @lg:grid-cols-2">
-                {items.map(item => <ExpiryPromotionRow item={item} key={item.batchId} warehouseText={warehouseText} />)}
+                {items.map(item => (
+                  <ExpiryPromotionRow
+                    isRefreshing={query.isFetching}
+                    item={item}
+                    key={item.batchId}
+                    onRefresh={query.refetch}
+                    warehouseId={warehouse.id}
+                    warehouseText={warehouseText}
+                  />
+                ))}
               </ul>
             </div>
           )

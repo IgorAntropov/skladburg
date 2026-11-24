@@ -84,7 +84,7 @@ import { createImportService } from '../import/importService';
 import { createLogisticsService } from '../logistics/index';
 import { createTripDocumentsService } from '../logistics/tripDocumentsService';
 import { createNetworkService } from '../network/index';
-import { createNotificationService } from '../notifications/index';
+import { createNotificationService } from '../notifications/notificationService';
 import { createOrganizationService } from '../organizationService';
 import { createDeferredPaymentService } from '../payments/loadPayments';
 import {

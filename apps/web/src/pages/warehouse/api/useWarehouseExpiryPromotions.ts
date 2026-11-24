@@ -45,7 +45,10 @@ export const useWarehouseExpiryPromotions = (warehouse: Pick<Warehouse, 'id' | '
   const query = useQuery({
     gcTime: 0,
     meta: canRead
-      ? { channels: [inventoryChannel(warehouseId), organizationChannel(organizationId)], eventCases: ['stockChanged', 'listingsChanged'] }
+      ? {
+          channels: [inventoryChannel(warehouseId), organizationChannel(organizationId)],
+          eventCases: ['stockChanged', 'listingsChanged', 'expiryPromotionsChanged'],
+        }
       : undefined,
     queryFn: canRead
       ? async ({ signal }) => {

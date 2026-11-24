@@ -180,6 +180,7 @@ describe('AppRoutes sections', () => {
       dashboard: 'dashboards',
       deal: 'deals',
       document: 'documents',
+      expiry_promotion: 'expiry-promotions',
       handling_unit: 'handling-units',
       listing: 'listings',
       organization: 'organizations',

@@ -63,6 +63,8 @@ export const formatNotificationMessage = (
         dealNumber: String(dealNumber),
       });
     }
+    case 'expiryPromotionAvailable':
+      return t('notification.message.expiryPromotionAvailable', { product: params.value.productName });
     case 'partnerVerified': {
       const { organizationName, verificationLevel } = params.value;
 

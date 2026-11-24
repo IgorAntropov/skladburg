@@ -64,10 +64,11 @@ export const NotificationCategoryIcon = ({ notification }: NotificationCategoryI
   switch (notification.params.case) {
     case 'dealUpdate':
       return renderDealIcon(notification.params.value.notice);
-    case 'partnerVerified':
-      return <ShieldCheck className={ICON_CLASS_NAME} />;
+    case 'expiryPromotionAvailable':
     case 'replenishmentProposalReady':
       return <PackagePlus className={ICON_CLASS_NAME} />;
+    case 'partnerVerified':
+      return <ShieldCheck className={ICON_CLASS_NAME} />;
     case 'supportAccess':
       return renderSupportAccessIcon(notification);
     case 'supportReply':

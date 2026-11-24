@@ -958,6 +958,13 @@ const MANUAL_RECEIPT_FIELDS = 'dealId:string,goodsMinor:bigint,id:string,pairKey
 const REPLENISHMENT_NOTIFICATION_SHAPE
   = 'collection.replenishmentNotificationEpisodes:{approvalDealId:string,id:string,notifiedUserIds:{0:string}}';
 
+const REPLENISHMENT_AUTO_APPROVAL_SHAPE_FINGERPRINT = [
+  ...REPLENISHMENT_POLICY_SHAPE_FINGERPRINT,
+  `collection.replenishmentApprovalReceipts:{autoApprovalPolicyVersion:bigint,${MANUAL_RECEIPT_FIELDS}}|{${MANUAL_RECEIPT_FIELDS}}`,
+  'collection.replenishmentAutoApprovals:{enabledAtMs:number,id:string,isAccessRevoked:boolean,membershipId:string,policyVersion:bigint}',
+  REPLENISHMENT_NOTIFICATION_SHAPE,
+].sort();
+
 const SHAPE_FINGERPRINTS = {
   ...PRE_SETTLEMENT_SHAPE_FINGERPRINTS,
   24: PRE_SETTLEMENT_SHAPE_FINGERPRINTS[23] ?? [],
@@ -977,11 +984,12 @@ const SHAPE_FINGERPRINTS = {
     `collection.replenishmentApprovalReceipts:{${MANUAL_RECEIPT_FIELDS}}`,
     REPLENISHMENT_NOTIFICATION_SHAPE,
   ].sort(),
-  34: [
-    ...REPLENISHMENT_POLICY_SHAPE_FINGERPRINT,
-    `collection.replenishmentApprovalReceipts:{autoApprovalPolicyVersion:bigint,${MANUAL_RECEIPT_FIELDS}}|{${MANUAL_RECEIPT_FIELDS}}`,
-    'collection.replenishmentAutoApprovals:{enabledAtMs:number,id:string,isAccessRevoked:boolean,membershipId:string,policyVersion:bigint}',
-    REPLENISHMENT_NOTIFICATION_SHAPE,
+  34: REPLENISHMENT_AUTO_APPROVAL_SHAPE_FINGERPRINT,
+  35: [
+    ...REPLENISHMENT_AUTO_APPROVAL_SHAPE_FINGERPRINT,
+    'collection.expiryPromotions:{batchId:string,dealId:string,destinationIds:{0:string},expiryDate:string,id:string,isApproved:boolean,'
+    + 'listingId:string,orderToken:string,priceUnitQuantityBase:bigint,productId:string,proposalToken:string,quantityBase:bigint,'
+    + 'supplierOrganizationId:string,unitPriceMinor:bigint,warehouseId:string}',
   ].sort(),
 } as Readonly<Record<number, readonly string[]>>;
 
@@ -1071,6 +1079,12 @@ const populatedTask: SchedulerTaskValue = {
       },
     });
     transaction.put('deals', create(DealSchema, { id: 'fingerprint-deal' }));
+    transaction.put('expiryPromotions', {
+      batchId: 'fingerprint-batch', dealId: 'fingerprint-deal', destinationIds: ['fingerprint-destination'], expiryDate: '2026-10-16',
+      id: 'fingerprint-promotion', isApproved: true, listingId: 'fingerprint-listing', orderToken: 'order-token',
+      priceUnitQuantityBase: 1_000n, productId: 'fingerprint-product', proposalToken: 'proposal-token', quantityBase: 480_000n,
+      supplierOrganizationId: SeedOrganizationId.SUPPLIER_1, unitPriceMinor: 7_783n, warehouseId: 'fingerprint-warehouse',
+    });
     transaction.put('payments', create(SafeDealPaymentRecordSchema, { id: 'fingerprint-payment' }));
     transaction.put('documents', create(DocumentSchema, { id: 'fingerprint-document' }));
     transaction.put('documentNumbers', create(DocumentNumberSequenceSchema, { id: 'fingerprint-sequence' }));
@@ -1203,16 +1217,19 @@ describe('schema version of a snapshot', () => {
     expect(isCurrentSnapshot({ ...empty, schemaVersion: 1 }, empty.meta.seedVersion)).toBe(false);
   });
 
-  it('is version 34 with an empty auto approval collection', () => {
-    expect(ENGINE_SCHEMA_VERSION).toBe(34);
-    expect(createSeedSnapshot().collections.replenishmentApprovalReceipts.size).toBe(0);
-    expect(createSeedSnapshot().collections.replenishmentAutoApprovals.size).toBe(0);
-    expect(createSeedSnapshot().collections.replenishmentNotificationEpisodes.size).toBe(0);
-    expect(createSeedSnapshot().collections.replenishmentPolicies.size).toBe(0);
-    expect(createSeedSnapshot().collections.warehouseSensorAlerts.size).toBe(0);
-    expect(createSeedSnapshot().collections.warehouseEquipment.size).toBe(1);
-    expect(createSeedSnapshot().meta.schedulerDueAtMs).toEqual({});
-    expect(createSeedSnapshot().collections.yardDispatchEntries.size).toBe(0);
-    expect(createSeedSnapshot().collections.yardQueuePolicies.size).toBe(0);
+  it('is version 35 with an empty expiry promotion collection', () => {
+    const { collections, meta } = createSeedSnapshot();
+
+    expect(ENGINE_SCHEMA_VERSION).toBe(35);
+    expect(collections.expiryPromotions.size).toBe(0);
+    expect(collections.replenishmentApprovalReceipts.size).toBe(0);
+    expect(collections.replenishmentAutoApprovals.size).toBe(0);
+    expect(collections.replenishmentNotificationEpisodes.size).toBe(0);
+    expect(collections.replenishmentPolicies.size).toBe(0);
+    expect(collections.warehouseSensorAlerts.size).toBe(0);
+    expect(collections.warehouseEquipment.size).toBe(1);
+    expect(meta.schedulerDueAtMs).toEqual({});
+    expect(collections.yardDispatchEntries.size).toBe(0);
+    expect(collections.yardQueuePolicies.size).toBe(0);
   });
 });

@@ -38,6 +38,7 @@ import {
 } from '../../api/useDealReceipt';
 import { dealInspectorSection } from '../../i18n/inspectorSection';
 import { shouldReadDealReceipt } from '../../lib/dealReceiptActions';
+import { isPromotionDeal } from '../../lib/isPromotionDeal';
 import { DealStatusBadge } from '../DealStatusBadge';
 import { DealTrackerSlot } from '../DealTrackerSlot';
 import { DealFolderSlot } from '../folder/DealFolderSlot';
@@ -91,7 +92,9 @@ const DealInspectorBody = ({
   const isReceiptFailure = canReadReceipt && !isReceiptReadDenied && receiptQuery.error !== null;
   const canPublish = session !== undefined
     && isPermissionGranted(session.permissions, PermissionCode.TRANSPORT_REQUEST_CREATE, { kind: 'organization' });
-  const actions = getDealActions(deal.status, party, deal.deliveryMethod, canPublish);
+  const isPromotion = isPromotionDeal(deal);
+  const actions = getDealActions(deal.status, party, deal.deliveryMethod, canPublish && !isPromotion)
+    .filter(action => !isPromotion || action !== 'counter');
   const hasActions = editor === undefined && actions.length > 0;
   const hasFolder = deal.deliveryMethod !== DeliveryMethod.UNSPECIFIED;
   const hasTransportRequest = deal.deliveryMethod === DeliveryMethod.EXCHANGE && party !== undefined;

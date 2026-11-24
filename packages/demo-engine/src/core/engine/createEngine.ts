@@ -26,7 +26,6 @@ import type {
   IDemoEngine,
 } from './engineTypes';
 
-import { WAREHOUSE_YARD_MORNING } from '../../protocol/demoScenario';
 import { createCallGuard } from '../access/index';
 import { engineTabIdKey } from '../context/engineRequestContext';
 import { createDomainErrors } from '../errors/index';
@@ -48,7 +47,6 @@ import {
   createClockService,
   createDealService,
   createNetworkService,
-  createNotificationService,
   createNotifier,
   createOrganizationRequisitesService,
   createOrganizationService,
@@ -57,11 +55,11 @@ import {
   createSupportTicketService,
   createUserProfileService,
 } from '../modules/index';
+import { createDeferredNotificationService } from '../modules/notifications/loadNotifications';
 import { createDemoPaymentProvider } from '../modules/payments/demoPaymentProvider';
 import { loadExchangePayments } from '../modules/payments/loadExchangePayments';
 import {
   createDeferredPaymentService,
-  createDeferredPaymentTask,
   loadPayments,
 } from '../modules/payments/loadPayments';
 import {
@@ -337,7 +335,7 @@ export const createEngineWithTasks = async (
     fleetService: createDeferredFleetService(runtime),
     importService: createDeferredImportService(runtime, validator),
     networkService: createNetworkService(runtime),
-    notificationService: createNotificationService(runtime),
+    notificationService: createDeferredNotificationService(runtime),
     organizationRequisitesService: createOrganizationRequisitesService(runtime),
     organizationService: createOrganizationService(runtime),
     organizationShowcaseService: createOrganizationShowcaseService(runtime),
@@ -599,46 +597,16 @@ export const createEngineWithTasks = async (
   };
 };
 
-const loadDemoSeedSnapshot = async (
-  seed: EngineSeedValue | undefined,
-  { demoScenario, isDemoWarehouseEnabled }: Pick<CreateEngineOptionsValue, 'demoScenario' | 'isDemoWarehouseEnabled'>,
-): Promise<EngineSnapshotValue> => {
-  const snapshot = await loadSeedSnapshot(seed);
-
-  if (seed !== undefined) {
-    return snapshot;
-  }
-
-  try {
-    const isMorningYard = demoScenario === WAREHOUSE_YARD_MORNING;
-    const [{ addSeedDealHistory }, receiving, morning] = await Promise.all([
-      import('../seed/seedDealHistory'),
-      !isMorningYard && isDemoWarehouseEnabled === true ? import('../seed/seedReceivingExamples') : undefined,
-      isMorningYard ? import('../seed/seedMorningYard') : undefined,
-    ]);
-    const examples = morning?.createMorningYardExamples(snapshot) ?? receiving?.createSeedReceivingExamples(snapshot);
-
-    const replayed = await addSeedDealHistory(examples?.snapshot ?? snapshot, (storage, realTime, wmsInboundManifests) =>
-      createEngineWithTasks({
-        epoch: 'seed',
-        realTime,
-        storage,
-        wmsInboundManifests,
-        wmsInboundWarehouseIds: examples?.routes.map(route => route.customer.warehouseId),
-      }, morning?.createMorningYardReplayTasks ?? (runtime => [createDeferredPaymentTask(runtime)])), examples?.routes);
-    if (morning !== undefined) {
-      return morning.parkMorningYardVisits(replayed);
-    }
-    if (isDemoWarehouseEnabled === true) {
-      const { seedWarehouseStockForecast } = await import('../seed/seedWarehouseStockForecast');
-      return seedWarehouseStockForecast(replayed);
-    }
-    return replayed;
-  }
-  catch (error) {
-    throw new SeedLoadError(error);
-  }
-};
-
 export const createEngine = (options: CreateEngineOptionsValue): Promise<IDemoEngine> =>
-  createEngineWithTasks(options, createEngineTasks, seed => loadDemoSeedSnapshot(seed, options));
+  createEngineWithTasks(options, createEngineTasks, async (seed) => {
+    if (seed !== undefined) {
+      return loadSeedSnapshot(seed);
+    }
+    const [snapshot, { loadDemoSeedHistory }] = await Promise.all([
+      loadSeedSnapshot(seed),
+      import('./loadDemoSeedHistory').catch((error: unknown) => {
+        throw new SeedLoadError(error);
+      }),
+    ]);
+    return loadDemoSeedHistory(snapshot, options, createEngineWithTasks);
+  });

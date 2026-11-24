@@ -14,6 +14,7 @@ import {
 } from '../../access/index';
 import { compareIds } from '../../state/index';
 import { isDealVisibleToOrganization } from '../deals/index';
+import { readVisiblePromotionDestinations } from '../wms/expiryPromotionAccess';
 
 const DEAL_VIEW_PERMISSION = getPermissionName(PermissionCode.DEAL_VIEW);
 const SENSOR_VIEW_PERMISSION = getPermissionName(PermissionCode.SENSOR_VIEW);
@@ -62,6 +63,11 @@ export const listUserNotifications = (
         return canViewReplenishmentNotice(permissions, warehouseId)
           && reader.get('warehouses', warehouseId)?.tenantId === organizationId
           && reader.get('products', productId)?.tenantId === organizationId;
+      }
+
+      if (notification.params.case === 'expiryPromotionAvailable') {
+        const promotion = reader.get('expiryPromotions', notification.params.value.promotionId);
+        return promotion !== undefined && readVisiblePromotionDestinations(reader, permissions, organizationId, promotion).length > 0;
       }
 
       if (notification.params.case !== 'dealUpdate') {

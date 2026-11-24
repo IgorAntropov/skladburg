@@ -13,6 +13,7 @@ export const OBJECT_ROUTES = {
   dashboard: { section: 'network', segment: 'dashboards' },
   deal: { section: 'deals', segment: 'deals' },
   document: { section: 'deals', segment: 'documents' },
+  expiry_promotion: { section: 'catalog', segment: 'expiry-promotions' },
   handling_unit: { section: 'warehouse', segment: 'handling-units' },
   listing: { section: 'catalog', segment: 'listings' },
   organization: { section: 'network', segment: 'organizations' },

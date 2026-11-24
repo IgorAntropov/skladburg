@@ -1613,6 +1613,12 @@ export default defineConfig({
             tags: ['$initial'],
             test: (moduleId: string): boolean => !ENGINE_WORKER_ENTRIES.some(entry => hasEntryModule([moduleId], entry)),
           }, {
+            includeDependenciesRecursively: false,
+            name: 'engine-notification-queries',
+            test: (moduleId: string): boolean => /[\\/]core[\\/]modules[\\/]notifications[\\/]/u.test(moduleId)
+              && /[\\/](?:notificationService|buildDigest|notificationRecords|resolveNotificationCommandOrganizationId)\.ts$/u
+                .test(moduleId),
+          }, {
             name: 'engine-runtime',
             test: (moduleId: string): boolean => hasEntryModule([moduleId], 'packages/demo-engine/src/core/engine/createEngine.ts'),
           }, {

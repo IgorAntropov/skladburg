@@ -137,6 +137,7 @@ export const catalog = {
   'object.type.dashboard': 'Дашборд',
   'object.type.deal': 'Сделка',
   'object.type.document': 'Документ',
+  'object.type.expiry_promotion': 'Акция',
   'object.type.handling_unit': 'Паллета',
   'object.type.listing': 'Позиция каталога',
   'object.type.organization': 'Компания',

@@ -1,5 +1,7 @@
 import type { Locator } from '@playwright/test';
 
+import { DealStatus } from '@skladburg/contracts/deal/v1/deal';
+
 import { expectNoAxeViolations } from './fixtures/axe.ts';
 import { PERSONAS } from './fixtures/demoData.ts';
 import { createStoreGraphicsPreferenceIfAbsentScript } from './fixtures/graphicsPreference.ts';
@@ -19,6 +21,8 @@ import {
 } from './fixtures/viewports.ts';
 import { createAssistantRobot } from './robots/assistant-robot.ts';
 import { createCatalogRobot } from './robots/catalog-robot.ts';
+import { createDealRobot } from './robots/deal-robot.ts';
+import { createNotificationRobot } from './robots/notification-robot.ts';
 import { createPersonaRobot } from './robots/persona-robot.ts';
 import { createSceneRobot } from './robots/scene-robot.ts';
 import { createTopBarRobot } from './robots/top-bar-robot.ts';
@@ -29,6 +33,8 @@ const GALA_PRODUCT_ID = 'd0010002-0000-4000-8000-000000000000';
 const GALA_LISTING_ID = 'd1010002-0000-4000-8000-000000000000';
 const PANEL_TEST_ID = 'warehouse-expiry-promotions';
 const ROW_TEST_ID = 'warehouse-expiry-promotion-row';
+const WAREHOUSE_ID = '80000011-0000-4000-8000-000000000000';
+const CUSTOMER_WAREHOUSE_ID = 'd4020003-0000-4000-8000-000000000000';
 
 const expectValues = async (row: Locator, values: Record<string, string>): Promise<void> => {
   for (const [metric, expected] of Object.entries(values)) {
@@ -113,4 +119,53 @@ test('shows a seller expiry risk and refreshes its quote after a catalog change'
   await expect(panel).toHaveCount(0);
   await scene.expectNoCanvas();
   expect(scene.countRequestedSceneChunks()).toBe(0);
+});
+
+test('approves the promotion, opens the addressed offer and confirms the order', async ({ browserName, context, page }, testInfo) => {
+  const isWebKit = browserName === 'webkit';
+  const theme = isWebKit ? 'dark' : 'light';
+  await context.addInitScript({ content: createStoreGraphicsPreferenceIfAbsentScript('off') });
+  await context.addInitScript({ content: createStoreSystemThemeScript() });
+  const customerPage = await context.newPage();
+  for (const tab of [page, customerPage]) {
+    await tab.setViewportSize(isWebKit ? PHONE_VIEWPORT : DESKTOP_VIEWPORT);
+    await tab.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
+  }
+
+  await createPersonaRobot(page).openAsPersona(WAREHOUSE_HASH, PERSONAS.freshSupplier.id);
+  await createAssistantRobot(page).dismissReplica('digest');
+  await createWarehouseRobot(page).openStockTab();
+  await page.getByTestId(`${PANEL_TEST_ID}-toggle`).click();
+  const row = page.getByTestId(ROW_TEST_ID).and(page.locator(`[data-product-id="${GALA_PRODUCT_ID}"]`));
+  const approve = row.getByTestId('warehouse-expiry-promotion-approve');
+  await expect(approve).toBeEnabled();
+  await approve.focus();
+  await approve.press('Enter');
+  await expect(row.getByTestId('promotion-decision')).toBeFocused();
+
+  await createPersonaRobot(customerPage).openAsPersona(toSectionHash('catalog'), PERSONAS.promotionCustomer.id);
+  await createAssistantRobot(customerPage).dismissReplica('digest');
+  const notices = createNotificationRobot(customerPage);
+  await notices.open();
+  const promotionLink = customerPage.getByTestId('notification-center-link-open')
+    .and(customerPage.locator('[href^="#/expiry-promotions/"]'));
+  await expect(promotionLink).toHaveCount(1);
+  await promotionLink.click();
+  const inspector = customerPage.getByTestId('expiry-promotion-inspector');
+  const quote = inspector.getByTestId('expiry-promotion-quote').and(customerPage.locator(`[data-warehouse-id="${CUSTOMER_WAREHOUSE_ID}"]`));
+  await expect(quote.getByTestId('expiry-promotion-total')).toHaveAttribute('data-value', '3885840');
+  await expectNoAxeViolations(customerPage, '[data-testid="expiry-promotion-inspector"]');
+  await inspector.screenshot({ path: testInfo.outputPath(`expiry-promotion-offer-${theme}.png`) });
+  await quote.getByTestId('expiry-promotion-order').click();
+  const customer = createDealRobot(customerPage);
+  await customer.expectStatus(DealStatus.SUBMITTED);
+  const dealHash = new URL(customerPage.url()).hash;
+
+  await page.goto(dealHash);
+  const supplier = createDealRobot(page);
+  await supplier.expectStatus(DealStatus.SUBMITTED);
+  await expect(page.getByTestId('deal-counter')).toHaveCount(0);
+  await supplier.confirm(WAREHOUSE_ID, true);
+  await supplier.expectStatus(DealStatus.AGREED);
+  await customer.expectStatus(DealStatus.AGREED);
 });

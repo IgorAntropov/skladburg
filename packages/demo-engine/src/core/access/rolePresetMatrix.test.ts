@@ -37,6 +37,7 @@ import {
   getPermissionTraits,
   type KnownPermissionCode,
 } from '@skladburg/contracts/runtime';
+import { OrderExpiryPromotionRequestSchema } from '@skladburg/contracts/wms/v1/expiry_promotion';
 import { ApproveReplenishmentProposalRequestSchema } from '@skladburg/contracts/wms/v1/replenishment_proposal';
 import { WarehouseStaffProfileService } from '@skladburg/contracts/wms/v1/warehouse_staff_profile';
 import {
@@ -100,24 +101,24 @@ interface PermissionMethodValue {
 }
 
 const CREATE_WAREHOUSE_KEY = '3f2b8c1e-5a47-4d9b-8e21-7c6a90b4d153';
-const UNKNOWN_DEAL_ID = 'ffffffff-ffff-4fff-8fff-ffffffffffff';
+const UNKNOWN_ENTITY_ID = 'ffffffff-ffff-4fff-8fff-ffffffffffff';
 
 const LIMITED_REQUESTS: ReadonlyMap<string, MessageShape<DescMessage>> = new Map<string, MessageShape<DescMessage>>([
   ['deal.v1.DealService.AcceptCounterOffer', create(AcceptCounterOfferRequestSchema, {
-    dealId: UNKNOWN_DEAL_ID,
+    dealId: UNKNOWN_ENTITY_ID,
     expectedVersion: 1,
     goodsTotal: { amountMinor: 100n, currencyCode: 'RUB' },
     idempotencyKey: CREATE_WAREHOUSE_KEY,
   })],
   ['deal.v1.DealService.ConfirmDeal', create(ConfirmDealRequestSchema, {
-    dealId: UNKNOWN_DEAL_ID,
+    dealId: UNKNOWN_ENTITY_ID,
     expectedVersion: 1,
     goodsTotal: { amountMinor: 100n, currencyCode: 'RUB' },
     idempotencyKey: CREATE_WAREHOUSE_KEY,
     shipFromWarehouseId: SeedWarehouseId.SUPPLIER_1_WAREHOUSE_1,
   })],
   ['deal.v1.DealService.SubmitDeal', create(SubmitDealRequestSchema, {
-    dealId: UNKNOWN_DEAL_ID,
+    dealId: UNKNOWN_ENTITY_ID,
     expectedVersion: 1,
     goodsTotal: { amountMinor: 100n, currencyCode: 'RUB' },
     idempotencyKey: CREATE_WAREHOUSE_KEY,
@@ -126,12 +127,12 @@ const LIMITED_REQUESTS: ReadonlyMap<string, MessageShape<DescMessage>> = new Map
     confirmedAmount: { amountMinor: 100n, currencyCode: 'RUB' },
     expectedVersion: 1,
     idempotencyKey: CREATE_WAREHOUSE_KEY,
-    transportOfferId: UNKNOWN_DEAL_ID,
-    transportRequestId: UNKNOWN_DEAL_ID,
+    transportOfferId: UNKNOWN_ENTITY_ID,
+    transportRequestId: UNKNOWN_ENTITY_ID,
   })],
   ['payment.v1.PaymentService.FundDeal', create(FundDealRequestSchema, {
     amount: { amountMinor: 100n, currencyCode: 'RUB' },
-    dealId: UNKNOWN_DEAL_ID,
+    dealId: UNKNOWN_ENTITY_ID,
     expectedVersion: 1,
     idempotencyKey: CREATE_WAREHOUSE_KEY,
   })],
@@ -140,6 +141,14 @@ const LIMITED_REQUESTS: ReadonlyMap<string, MessageShape<DescMessage>> = new Map
     expectedTotal: { amountMinor: 100n, currencyCode: 'RUB' },
     idempotencyKey: CREATE_WAREHOUSE_KEY,
     productId: WAREHOUSE_STOCK_FORECAST_DEMO.productId,
+    warehouseId: SeedWarehouseId.CUSTOMER_1_WAREHOUSE_1,
+  })],
+  ['wms.v1.WarehouseExpiryPromotionService.OrderExpiryPromotion', create(OrderExpiryPromotionRequestSchema, {
+    expectedGoodsTotal: { amountMinor: 100n, currencyCode: 'RUB' },
+    expectedTotal: { amountMinor: 150n, currencyCode: 'RUB' },
+    idempotencyKey: CREATE_WAREHOUSE_KEY,
+    promotionId: UNKNOWN_ENTITY_ID,
+    quoteToken: '0'.repeat(64),
     warehouseId: SeedWarehouseId.CUSTOMER_1_WAREHOUSE_1,
   })],
 ]);

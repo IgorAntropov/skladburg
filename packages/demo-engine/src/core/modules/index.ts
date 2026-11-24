@@ -19,7 +19,6 @@ export {
 } from './moduleRuntime';
 export { createNetworkService } from './network/index';
 export {
-  createNotificationService,
   createNotifier,
   type INotifier,
   resolveWarehouseRecipients,

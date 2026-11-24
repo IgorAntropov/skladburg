@@ -13,7 +13,17 @@ import {
 } from '@skladburg/contracts/access/v1/access';
 import { ErrorCode } from '@skladburg/contracts/common/v1/error';
 import {
+  DealSchema,
+  DealService,
+  DealSource,
+  DealStatus,
+} from '@skladburg/contracts/deal/v1/deal';
+import { NotificationService } from '@skladburg/contracts/notification/v1/notification';
+import { WarehouseSchema } from '@skladburg/contracts/organization/v1/organization';
+import {
+  ExpiryPromotionAvailability,
   ExpiryPromotionBlockReason,
+  ExpiryPromotionDecision,
   ExpiryPromotionForecastSource,
   ExpiryPromotionState,
   type ListWarehouseExpiryPromotionsResponse,
@@ -52,6 +62,7 @@ import {
   SeedWarehouseId,
 } from '../../seed/seedIds';
 import { createSeedSnapshotWithTopology } from '../../seed/seedSnapshotWithTopology';
+import { nextUuid } from '../catalog/testing/catalogFixtures';
 import {
   addTestMember,
   callAs,
@@ -75,6 +86,8 @@ const TODAY_START = Date.UTC(2026, 9, 11, 21);
 
 interface ExpiryPromotionFixtureValue {
   client: Client<typeof WarehouseExpiryPromotionService>;
+  deals: Client<typeof DealService>;
+  notifications: Client<typeof NotificationService>;
   realTime: FakeRealTimeValue;
   runtime: IModuleRuntime;
   stock: Client<typeof WarehouseStockService>;
@@ -95,6 +108,8 @@ const createExpiryPromotionFixture = async (snapshot: EngineSnapshotValue | unde
   const transport = createEngineTransport(engine, true);
   return {
     client: createClient(WarehouseExpiryPromotionService, transport),
+    deals: createClient(DealService, transport),
+    notifications: createClient(NotificationService, transport),
     realTime,
     runtime,
     stock: createClient(WarehouseStockService, transport),
@@ -108,6 +123,179 @@ const getGalaBalances = (runtime: IModuleRuntime): StockBalance[] => runtime.rea
 const readGalaRows = async ({ client }: ExpiryPromotionFixtureValue): Promise<ListWarehouseExpiryPromotionsResponse['items']> =>
   (await client.listWarehouseExpiryPromotions({ page: { pageSize: 100 }, warehouseId }, SUPPLIER))
     .items.filter(item => item.productId === PRODUCT_ID);
+
+it('rejects a stale supplier proposal and records a refusal without advertising it', async () => {
+  const fixture = await createExpiryPromotionFixture(undefined);
+  const { client, runtime } = fixture;
+  const [risk] = await readGalaRows(fixture);
+  if (risk?.offer === undefined) {
+    throw new Error('Missing offer');
+  }
+  const request = {
+    batchId: risk.batchId,
+    decision: ExpiryPromotionDecision.REJECTED,
+    expectedVersion: 0n,
+    idempotencyKey: nextUuid(),
+    proposalToken: risk.offer.proposalToken,
+    warehouseId,
+  };
+  const stale = await captureError(client.decideExpiryPromotion({ ...request, proposalToken: '0'.repeat(64) }, SUPPLIER));
+  expect(readErrorDetail(stale).params).toMatchObject({
+    case: 'validationFailed', value: { violations: [expect.objectContaining({ ruleId: 'promotion.terms_changed' })] },
+  });
+  const notifications = runtime.read.list('notifications').length;
+  await client.decideExpiryPromotion(request, SUPPLIER);
+  expect((await readGalaRows(fixture))[0]).toMatchObject({ decision: ExpiryPromotionDecision.REJECTED, decisionVersion: 1n });
+  expect(runtime.read.list('notifications')).toHaveLength(notifications);
+}, 20_000);
+
+it('notifies a returning customer once and reserves the exact batch only on supplier confirmation', async () => {
+  const fixture = await createExpiryPromotionFixture(undefined);
+  const { client, deals, notifications, runtime } = fixture;
+  const customerOrganizationId = SeedOrganizationId.CUSTOMER_1;
+  const customer = callAs(SeedUserId.ADMIN_1, customerOrganizationId);
+  const destinationId = SeedWarehouseId.CUSTOMER_1_WAREHOUSE_1;
+  const competingOrganizationId = SeedOrganizationId.CUSTOMER_2;
+  const competitor = callAs(SeedUserId.ADMIN_5, competingOrganizationId);
+  const competingWarehouseId = nextUuid();
+  const previousCompetingWarehouseId = nextUuid();
+  await runtime.command((transaction) => {
+    const destination = transaction.get('warehouses', destinationId);
+    if (destination === undefined) {
+      throw new Error('Missing fixture destination');
+    }
+    transaction.put('warehouses', create(WarehouseSchema, { ...destination, id: competingWarehouseId, tenantId: competingOrganizationId }));
+    transaction.put('warehouses', create(WarehouseSchema, {
+      ...destination, id: previousCompetingWarehouseId, mapNodeId: nextUuid(), tenantId: competingOrganizationId,
+    }));
+    for (const [organizationId, warehouse] of [
+      [customerOrganizationId, destinationId], [competingOrganizationId, previousCompetingWarehouseId],
+    ]) {
+      transaction.put('deals', create(DealSchema, {
+        customerOrganizationId: organizationId,
+        id: nextUuid(),
+        lines: [{ listingId: LISTING_ID, quantity: 480_000n }],
+        shipToWarehouseId: warehouse,
+        status: DealStatus.CLOSED,
+        supplierOrganizationId: tenantId,
+      }));
+    }
+  });
+  const [risk] = await readGalaRows(fixture);
+  if (risk?.offer === undefined) {
+    throw new Error('Missing offer');
+  }
+  const decision = {
+    batchId: risk.batchId,
+    decision: ExpiryPromotionDecision.APPROVED,
+    expectedVersion: 0n,
+    idempotencyKey: nextUuid(),
+    proposalToken: risk.offer.proposalToken,
+    warehouseId,
+  };
+  expect(await client.decideExpiryPromotion(decision, SUPPLIER)).toMatchObject({ decisionVersion: 1n });
+  expect(await client.decideExpiryPromotion(decision, SUPPLIER)).toMatchObject({ decisionVersion: 1n });
+
+  const notices = (await notifications.listNotifications({}, customer)).notifications.flatMap(({ params }) =>
+    params.case === 'expiryPromotionAvailable' ? [params.value] : []);
+  expect(notices).toHaveLength(1);
+  const promotionId = notices[0]?.promotionId ?? '';
+  const offer = await client.getExpiryPromotion({ promotionId }, customer);
+  expect(offer.availability).toBe(ExpiryPromotionAvailability.READY);
+  const quote = offer.quotes.find(quote => quote.warehouseId === destinationId);
+  const competingOffer = await client.getExpiryPromotion({ promotionId }, competitor);
+  const competingQuote = competingOffer.quotes.find(quote => quote.warehouseId === competingWarehouseId);
+  expect(competingQuote).toBeDefined();
+  expect(competingOffer.quotes.map(quote => quote.warehouseId)).not.toContain(previousCompetingWarehouseId);
+  expect(quote?.delivery?.goodsTotal?.amountMinor).toBe(3_735_840n);
+  if (quote?.delivery?.goodsTotal === undefined || quote.delivery.total === undefined) {
+    throw new Error('Missing offer quote');
+  }
+  const order = {
+    expectedGoodsTotal: quote.delivery.goodsTotal,
+    expectedTotal: quote.delivery.total,
+    idempotencyKey: nextUuid(),
+    promotionId,
+    quoteToken: quote.quoteToken,
+    warehouseId: destinationId,
+  };
+  const [first, replay] = await Promise.all([
+    client.orderExpiryPromotion(order, customer),
+    client.orderExpiryPromotion({ ...order, idempotencyKey: nextUuid() }, customer),
+  ]);
+  expect(first.dealId).toBe(replay.dealId);
+  const competingError = await captureError(client.orderExpiryPromotion({
+    ...order, idempotencyKey: nextUuid(), quoteToken: competingQuote?.quoteToken ?? '', warehouseId: competingWarehouseId,
+  }, competitor));
+  expect(readErrorDetail(competingError)).toMatchObject({
+    code: ErrorCode.VALIDATION_FAILED,
+    params: { case: 'validationFailed', value: { violations: [expect.objectContaining({ ruleId: 'promotion.already_ordered' })] } },
+  });
+  expect(await client.getExpiryPromotion({ promotionId }, competitor)).toMatchObject({
+    activeDealId: '', availability: ExpiryPromotionAvailability.ORDERED, quotes: [],
+  });
+  expect(runtime.read.get('warehouseOutbound', first.dealId)).toBeUndefined();
+  const { deal } = await deals.getDeal({ dealId: first.dealId }, SUPPLIER);
+  expect(deal).toMatchObject({ shipFromWarehouseId: warehouseId, source: DealSource.PROMOTION, status: DealStatus.SUBMITTED });
+  const confirmation = {
+    dealId: first.dealId, expectedVersion: deal?.version ?? 0, goodsTotal: quote.delivery.goodsTotal, shipFromWarehouseId: warehouseId,
+  };
+  const wrongOrigin = await captureError(deals.confirmDeal({
+    ...confirmation, idempotencyKey: nextUuid(), shipFromWarehouseId: SeedWarehouseId.SUPPLIER_1_WAREHOUSE_1,
+  }, SUPPLIER));
+  expect(readErrorDetail(wrongOrigin).code).toBe(ErrorCode.VALIDATION_FAILED);
+
+  const ordinaryId = nextUuid();
+  const { deal: draft } = await deals.createDealDraft({
+    dealId: ordinaryId, desiredDate: quote.delivery.etaDate, idempotencyKey: nextUuid(),
+    lines: [{ listingId: LISTING_ID, quantity: 480_000n }], shipFromCityId: quote.delivery.shipFromCityId,
+    shipToWarehouseId: competingWarehouseId, supplierOrganizationId: tenantId,
+  }, competitor);
+  const { deal: submitted } = await deals.submitDeal({
+    dealId: ordinaryId, expectedVersion: draft?.version ?? 0, goodsTotal: draft?.goodsTotal, idempotencyKey: nextUuid(),
+  }, competitor);
+  const { deal: ordinary } = await deals.confirmDeal({
+    dealId: ordinaryId, expectedVersion: submitted?.version ?? 0, goodsTotal: submitted?.goodsTotal,
+    idempotencyKey: nextUuid(), shipFromWarehouseId: warehouseId,
+  }, SUPPLIER);
+  expect(getGalaBalances(runtime).flatMap(balance => balance.lines.filter(line => line.status === StockStatus.RESERVED))
+    .map(line => line.batch?.id)).toEqual([risk.batchId]);
+  const soldStock = await captureError(deals.confirmDeal({ ...confirmation, idempotencyKey: nextUuid() }, SUPPLIER));
+  expect(readErrorDetail(soldStock).params).toMatchObject({
+    case: 'validationFailed', value: { violations: [expect.objectContaining({ ruleId: 'promotion.terms_changed' })] },
+  });
+  expect(runtime.read.get('warehouseOutbound', first.dealId)).toBeUndefined();
+  await deals.cancelDeal({ dealId: ordinaryId, expectedVersion: ordinary?.version ?? 0, idempotencyKey: nextUuid(),
+    reason: 'Не нужна поставка' }, competitor);
+
+  await runtime.command((transaction) => {
+    const competingBalance = getGalaBalances(runtime).find(balance => balance.lines.every(line => line.batch?.id !== risk.batchId));
+    if (competingBalance?.handlingUnit === undefined || quote.delivery?.etaDate === undefined) {
+      throw new Error('Missing alternative stock for FEFO');
+    }
+    for (const line of competingBalance.lines) {
+      if (line.batch !== undefined) {
+        line.batch.expiresOn = quote.delivery.etaDate;
+      }
+    }
+    recordStockMovement(transaction, runtime, SeedUserId.ADMIN_2, competingBalance, {
+      fromCellId: competingBalance.cellId, kind: StockMovementKind.TRANSFER, sourceDocumentNumber: 'DEMO-FEFO-TEST',
+    });
+  });
+  const confirmed = await deals.confirmDeal({
+    ...confirmation,
+    idempotencyKey: nextUuid(),
+  }, SUPPLIER);
+  expect(confirmed.deal?.status).toBe(DealStatus.AGREED);
+  expect(getGalaBalances(runtime).flatMap(balance => balance.lines.filter(line => line.status === StockStatus.RESERVED))
+    .map(line => line.batch?.id)).toEqual([risk.batchId]);
+  await deals.cancelDeal({
+    dealId: first.dealId, expectedVersion: confirmed.deal?.version ?? 0, idempotencyKey: nextUuid(), reason: 'Не нужна поставка',
+  }, customer);
+  const released = await client.getExpiryPromotion({ promotionId }, competitor);
+  expect(released.availability).toBe(ExpiryPromotionAvailability.READY);
+  expect(released.quotes[0]?.quoteToken).not.toBe(competingQuote?.quoteToken);
+}, 20_000);
 
 interface DatedMovementValue {
   kind: StockMovementKind;

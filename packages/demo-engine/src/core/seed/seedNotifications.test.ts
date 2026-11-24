@@ -65,6 +65,7 @@ const ALLOWED_SENSOR_ALERT_FIELDS: ReadonlySet<string> = new Set([
 ]);
 
 const ALLOWED_FIELDS_BY_MESSAGE = new Map<string, ReadonlySet<string>>([
+  ['ExpiryPromotionAvailableParams', new Set(['productName', 'promotionId'])],
   ['ReplenishmentProposalReadyParams', new Set(['productId', 'warehouseId'])],
   ['WarehouseSensorAlert', ALLOWED_SENSOR_ALERT_FIELDS],
 ]);

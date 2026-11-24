@@ -30,7 +30,7 @@ export const resolveCurrentReplica = (
 ): ReplicaValue | undefined => {
   const notification = replica?.body.kind === 'notification' ? replica.body.notification : undefined;
   const paramsCase = notification?.params.case;
-  if (paramsCase !== 'warehouseSensorAlert' && paramsCase !== 'replenishmentProposalReady') {
+  if (paramsCase !== 'warehouseSensorAlert' && paramsCase !== 'replenishmentProposalReady' && paramsCase !== 'expiryPromotionAvailable') {
     return replica;
   }
 

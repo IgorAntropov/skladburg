@@ -1,6 +1,9 @@
 import type { CatalogShapeValue } from '@/shared/i18n';
 
 export const expiryPromotionsMessages = {
+  'expiryPromotions.approvalHint': 'Предложение получат прежние покупатели, которым можно доставить партию в срок.',
+  'expiryPromotions.approve': 'Одобрить акцию',
+  'expiryPromotions.approved': 'Акция одобрена',
   'expiryPromotions.asOf': 'Расчёт на {date}',
   'expiryPromotions.available': 'Доступно в партии',
   'expiryPromotions.batchUnavailable': 'Партия не подходит по условиям отгрузки.',
@@ -22,9 +25,12 @@ export const expiryPromotionsMessages = {
   'expiryPromotions.priceWithUnit': '{price}/{unit}',
   'expiryPromotions.proposedPrice': 'Цена акции',
   'expiryPromotions.quantity': 'Объём предложения',
+  'expiryPromotions.reject': 'Отклонить',
+  'expiryPromotions.rejected': 'Акция отклонена',
   'expiryPromotions.riskWithoutOffer': 'Партию могут не успеть распродать. Предложения цены пока нет.',
   'expiryPromotions.ruleUnavailable': 'У поставщика нет правила скидки для этой партии.',
   'expiryPromotions.sellThrough': 'Дней до распродажи',
+  'expiryPromotions.termsChanged': 'Условия изменились. Проверьте обновлённое предложение.',
   'expiryPromotions.tierPrice': 'Цена по объёму партии',
   'expiryPromotions.unknown': 'Состояние партии пока неизвестно.',
   'expiryPromotions.wmsUnavailable': 'На складе не подключён складской учёт.',

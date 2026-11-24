@@ -28,6 +28,15 @@ const resolveKind = (address: AppAddressValue, link: ObjectLink): NotificationLi
 export const resolveNotificationLinks = (
   links: readonly ObjectLink[], params?: Notification['params'],
 ): ResolvedNotificationLinkValue[] => {
+  if (params?.case === 'expiryPromotionAvailable') {
+    const { promotionId } = params.value;
+    return [{
+      address: { kind: 'object', object: { id: promotionId, type: 'expiry_promotion' } },
+      id: promotionId,
+      isFocusRequested: true,
+      kind: 'open',
+    }];
+  }
   if (params?.case === 'replenishmentProposalReady') {
     const { productId, warehouseId } = params.value;
     return [{

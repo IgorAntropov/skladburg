@@ -32,7 +32,13 @@ export const OrganizationDirectoryEmpty = ({ filter, onReset }: OrganizationDire
   };
 
   if (isTopLevelFilter) {
-    return <EmptyState media={<AssistantPortrait size="sm" />} text={t('organization.directory.level4Empty')} />;
+    return (
+      <EmptyState
+        data-testid="organization-directory-level-four-empty"
+        media={<AssistantPortrait size="sm" />}
+        text={t('organization.directory.level4Empty')}
+      />
+    );
   }
 
   if (!isFiltered) {

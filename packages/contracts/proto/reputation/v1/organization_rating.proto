@@ -1,0 +1,90 @@
+syntax = "proto3";
+
+package reputation.v1;
+
+import "buf/validate/validate.proto";
+import "common/v1/method_options.proto";
+import "common/v1/page.proto";
+import "google/protobuf/timestamp.proto";
+import "organization/v1/organization.proto";
+
+enum RatingMetricKind {
+  RATING_METRIC_KIND_UNSPECIFIED = 0;
+  RATING_METRIC_KIND_DELIVERY_ON_TIME = 1;
+  RATING_METRIC_KIND_RECEIPT_WITHOUT_DISCREPANCIES = 2;
+  RATING_METRIC_KIND_RESPONSE_WITHIN_DAY = 3;
+  RATING_METRIC_KIND_REVIEWS = 4;
+}
+
+enum RatingChangeReason {
+  RATING_CHANGE_REASON_UNSPECIFIED = 0;
+  RATING_CHANGE_REASON_INITIAL = 1;
+  RATING_CHANGE_REASON_DEAL_FACTS_CHANGED = 2;
+  RATING_CHANGE_REASON_REVIEW_PUBLISHED = 3;
+  RATING_CHANGE_REASON_VERIFICATION_CHANGED = 4;
+}
+
+message RatingMetric {
+  RatingMetricKind kind = 1;
+  uint32 sample_count = 2;
+  optional uint32 score_basis_points = 3;
+  uint32 weight_percent = 4;
+}
+
+message ProfileRating {
+  organization.v1.ProfileKind role = 1;
+  repeated RatingMetric metrics = 2;
+  optional uint32 score_basis_points = 3;
+  uint32 closed_deal_count = 4;
+  uint32 open_dispute_count = 5;
+  uint32 past_dispute_count = 6;
+  uint32 verification_level = 7;
+}
+
+message RatingPolicy {
+  uint32 min_sample_count = 1;
+  uint32 response_window_hours = 2;
+  uint32 reliable_min_closed_deal_count = 3;
+  uint32 reliable_score_basis_points = 4;
+  uint32 reliable_base_verification_level = 5;
+}
+
+message RatingChange {
+  string id = 1;
+  google.protobuf.Timestamp occurred_at = 2;
+  RatingChangeReason reason = 3;
+  organization.v1.ProfileKind role = 4;
+  optional uint32 previous_score_basis_points = 5;
+  optional uint32 score_basis_points = 6;
+  optional uint32 previous_verification_level = 7;
+  uint32 verification_level = 8;
+}
+
+message GetOrganizationRatingRequest {
+  string organization_id = 1 [(buf.validate.field).string.uuid = true];
+}
+
+message GetOrganizationRatingResponse {
+  repeated ProfileRating profiles = 1;
+  RatingPolicy policy = 2;
+}
+
+message ListOrganizationRatingChangesRequest {
+  common.v1.PageRequest page = 1;
+}
+
+message ListOrganizationRatingChangesResponse {
+  repeated RatingChange changes = 1;
+  common.v1.PageResponse page = 2;
+}
+
+service OrganizationRatingService {
+  rpc GetOrganizationRating(GetOrganizationRatingRequest) returns (GetOrganizationRatingResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (common.v1.access).permission.name = "network_view";
+  }
+  rpc ListOrganizationRatingChanges(ListOrganizationRatingChangesRequest) returns (ListOrganizationRatingChangesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (common.v1.access).permission.name = "network_view";
+  }
+}

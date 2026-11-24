@@ -21,6 +21,7 @@ import type {
 } from '../../access/index';
 import type { IStateReader } from '../../state/index';
 
+import { effectiveVerificationLevel } from '../../state/ratingRecords';
 import {
   listVisibleOrganizationShowcases,
   listVisibleWarehouses,
@@ -105,7 +106,8 @@ const buildNextLevelItem = (reader: IStateReader, caller: DigestCallerValue): Di
     return [];
   }
 
-  const currentLevel = Math.max(...organization.profiles.map(profile => profile.verificationLevel));
+  const currentLevel = Math.max(...organization.profiles.map(profile =>
+    effectiveVerificationLevel(reader, organization.id, profile.kind, profile.verificationLevel)));
 
   return currentLevel >= MAX_VERIFICATION_LEVEL
     ? []

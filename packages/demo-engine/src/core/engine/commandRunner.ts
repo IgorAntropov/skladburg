@@ -27,11 +27,6 @@ export interface CommandRunnerDependenciesValue {
   storage: IEngineStorage;
 }
 
-interface PreparedCommandValue<TResult> {
-  result: TResult;
-  transaction: IStateTransaction;
-}
-
 const commitChangeSet = async (
   storage: IEngineStorage,
   errors: IDomainErrors,
@@ -64,19 +59,22 @@ export const createCommandRunner = (dependencies: CommandRunnerDependenciesValue
   const { bus, errors, readLiveMeta, readWorldTimeMs, state, storage } = dependencies;
 
   return async <TResult>(work: (transaction: IStateTransaction) => TResult): Promise<TResult> => {
-    const outcome = state.transact<PreparedCommandValue<TResult>>(
-      readWorldTimeMs(),
-      transaction => ({ result: work(transaction), transaction }),
-      readLiveMeta,
-    );
+    const { finish, getChangedIds, transaction } = state.beginTransaction(readWorldTimeMs());
+    const result = work(transaction);
+    const changes = getChangedIds(['deals', 'dealReviews', 'organizations', 'trips']);
+    if (changes.size > 0) {
+      const { updateOrganizationRatings } = await import('../modules/reputation/organizationRatings');
+      updateOrganizationRatings(transaction, state.read, changes, bus.outbox);
+    }
+    const outcome = finish(result, readLiveMeta);
 
     if (outcome.changeSet !== undefined) {
       await commitChangeSet(storage, errors, outcome.changeSet);
     }
 
     outcome.apply();
-    bus.publish(outcome.result.transaction);
+    bus.publish(transaction);
 
-    return outcome.result.result;
+    return outcome.result;
   };
 };

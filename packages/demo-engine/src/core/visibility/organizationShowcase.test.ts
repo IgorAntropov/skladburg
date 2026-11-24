@@ -1,4 +1,7 @@
-import { create } from '@bufbuild/protobuf';
+import {
+  create,
+  toBinary,
+} from '@bufbuild/protobuf';
 import {
   OrganizationLogoSchema,
   OrganizationSchema,
@@ -6,6 +9,7 @@ import {
   SphereSchema,
 } from '@skladburg/contracts/organization/v1/organization';
 import { OrganizationShowcaseSchema } from '@skladburg/contracts/organization/v1/showcase';
+import { ProfileRatingSchema } from '@skladburg/contracts/reputation/v1/organization_rating';
 import {
   describe,
   expect,
@@ -19,6 +23,11 @@ import {
   SeedSphereId,
 } from '../seed/index';
 import { createEngineState } from '../state/index';
+import { profileRatingKey } from '../state/ratingRecords';
+import {
+  createLiveMeta,
+  TEST_WORLD_TIME_MS,
+} from '../state/testRecords';
 import {
   collectSphereSubtreeIds,
   getVisibleOrganizationShowcase,
@@ -26,6 +35,7 @@ import {
   type OrganizationShowcaseFilterValue,
   projectOrganizationShowcase,
 } from './organizationShowcase';
+import { getVisibleOrganization } from './organizationVisibility';
 
 const { read } = createEngineState(createSeedSnapshot());
 const UNKNOWN_ID = 'ffffffff-ffff-4fff-8fff-ffffffffffff';
@@ -45,7 +55,7 @@ describe('projectOrganizationShowcase', () => {
 
     expect(organization).toBeDefined();
 
-    const projection = projectOrganizationShowcase(create(OrganizationSchema, organization));
+    const projection = projectOrganizationShowcase(read, create(OrganizationSchema, organization));
     const schemaFieldNames = OrganizationShowcaseSchema.fields.map(field => field.name);
 
     expect(projection.$typeName).toBe(OrganizationShowcaseSchema.typeName);
@@ -54,7 +64,7 @@ describe('projectOrganizationShowcase', () => {
 
   it('copies the id, the name, the profiles and the spheres', () => {
     const organization = read.get('organizations', SeedOrganizationId.SUPPLIER_4);
-    const projection = projectOrganizationShowcase(create(OrganizationSchema, organization));
+    const projection = projectOrganizationShowcase(read, create(OrganizationSchema, organization));
 
     expect(projection.id).toBe(SeedOrganizationId.SUPPLIER_4);
     expect(projection.name).toBe('Серый камень');
@@ -67,7 +77,7 @@ describe('projectOrganizationShowcase', () => {
 
   it('copies the logo of the organization without sharing the object', () => {
     const organization = read.get('organizations', SeedOrganizationId.SUPPLIER_4);
-    const projection = projectOrganizationShowcase(create(OrganizationSchema, organization));
+    const projection = projectOrganizationShowcase(read, create(OrganizationSchema, organization));
 
     expect(projection.logo?.lightUrl).toBe('logos/supplier-4-light.svg');
     expect(projection.logo?.darkUrl).toBe('logos/supplier-4-dark.svg');
@@ -75,7 +85,7 @@ describe('projectOrganizationShowcase', () => {
   });
 
   it('has no logo when the organization has none', () => {
-    expect(projectOrganizationShowcase(create(OrganizationSchema)).logo).toBeUndefined();
+    expect(projectOrganizationShowcase(read, create(OrganizationSchema)).logo).toBeUndefined();
   });
 
   it('keeps the logo urls as they are stored', () => {
@@ -83,12 +93,12 @@ describe('projectOrganizationShowcase', () => {
       logo: create(OrganizationLogoSchema, { darkUrl: '', lightUrl: 'light.svg' }),
     });
 
-    expect(projectOrganizationShowcase(organization).logo).toEqual(organization.logo);
+    expect(projectOrganizationShowcase(read, organization).logo).toEqual(organization.logo);
   });
 
   it('does not share the profile objects with the source', () => {
     const organization = create(OrganizationSchema, { profiles: [{ kind: ProfileKind.CUSTOMER, verificationLevel: 2 }] });
-    const projection = projectOrganizationShowcase(organization);
+    const projection = projectOrganizationShowcase(read, organization);
 
     expect(projection.profiles[0]).not.toBe(organization.profiles[0]);
     expect(projection.profiles[0]).toEqual(organization.profiles[0]);
@@ -180,6 +190,46 @@ describe('listVisibleOrganizationShowcases', () => {
     expect(listNames(SeedOrganizationId.CUSTOMER_1, { minVerificationLevel: 3 }))
       .toEqual(['Белое поле', 'Прокатный ряд', 'Широкий путь']);
     expect(listNames(SeedOrganizationId.CUSTOMER_1, { minVerificationLevel: 4 })).toEqual([]);
+  });
+
+  it('filters by the calculated level for the same role and drops level four after a downgrade', () => {
+    const state = createEngineState(createSeedSnapshot());
+    const organizationId = SeedOrganizationId.SUPPLIER_2;
+    const viewerId = SeedOrganizationId.CUSTOMER_1;
+    const role = ProfileKind.SUPPLIER;
+    const filter = { ...NO_FILTER, minVerificationLevel: 4, profileKind: role };
+    const storedInn = state.read.get('organizations', organizationId)?.inn;
+    const writeEffectiveLevel = (verificationLevel: number, revision: number): void => {
+      state.transact(TEST_WORLD_TIME_MS, (transaction) => {
+        transaction.put('profileRatings', {
+          bytes: toBinary(ProfileRatingSchema, create(ProfileRatingSchema, { role, verificationLevel })),
+          id: profileRatingKey(organizationId, role),
+          organizationId,
+          revision,
+          verificationLevel,
+        });
+      }, createLiveMeta).apply();
+    };
+
+    writeEffectiveLevel(4, 1);
+
+    expect(listVisibleOrganizationShowcases(state.read, viewerId, filter).map(organization => organization.id)).toEqual([organizationId]);
+    expect(listVisibleOrganizationShowcases(state.read, viewerId, { ...filter, profileKind: ProfileKind.CUSTOMER })).toEqual([]);
+    expect(getVisibleOrganizationShowcase(state.read, viewerId, organizationId)?.profiles[0]?.verificationLevel).toBe(4);
+    expect(getVisibleOrganization(state.read, viewerId, organizationId)).toMatchObject({
+      inn: '',
+      profiles: [{ verificationLevel: 4 }],
+    });
+    expect(getVisibleOrganization(state.read, organizationId, organizationId)).toMatchObject({
+      inn: storedInn,
+      profiles: [{ verificationLevel: 4 }],
+    });
+    expect(state.read.get('organizations', organizationId)?.profiles[0]?.verificationLevel).toBe(3);
+
+    writeEffectiveLevel(3, 2);
+
+    expect(listVisibleOrganizationShowcases(state.read, viewerId, filter)).toEqual([]);
+    expect(getVisibleOrganizationShowcase(state.read, viewerId, organizationId)?.profiles[0]?.verificationLevel).toBe(3);
   });
 
   it('checks the side and the level on the same profile', () => {

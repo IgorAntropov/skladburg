@@ -2,12 +2,12 @@ import type { OrganizationShowcase } from '@skladburg/contracts/organization/v1/
 import type { UseQueryResult } from '@tanstack/react-query';
 
 import {
-  keepPreviousData,
   skipToken,
   useQuery,
 } from '@tanstack/react-query';
 
 import {
+  createOrganizationQueryMeta,
   getOrganizationScope,
   useActingContext,
   useApiClient,
@@ -25,14 +25,15 @@ export const useOrganizationShowcasesQuery = (
 ): UseQueryResult<readonly OrganizationShowcase[]> => {
   const client = useApiClient();
   const { organizationId } = useActingContext();
+  const organizationScope = getOrganizationScope(organizationId);
 
   return useQuery({
-    meta: { channels: [] },
-    placeholderData: keepPreviousData,
+    meta: createOrganizationQueryMeta(organizationId, ['organizationRatingChanged']),
+    placeholderData: (previous, query) => query?.queryKey[2] === organizationScope ? previous : undefined,
     queryFn: organizationId === undefined
       ? skipToken
       : (): Promise<readonly OrganizationShowcase[]> => fetchOrganizationShowcases(client, filter),
-    queryKey: organizationShowcaseKeys.list(getOrganizationScope(organizationId), filter),
+    queryKey: organizationShowcaseKeys.list(organizationScope, filter),
     staleTime: SHOWCASE_STALE_TIME_MS,
   });
 };

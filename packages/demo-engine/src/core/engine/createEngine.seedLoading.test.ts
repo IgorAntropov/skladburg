@@ -49,6 +49,10 @@ import {
 } from '../state/index';
 import { addWarehouseTopologies } from './migrateWarehouseTopologies';
 import { createEngineTransport } from './testing/engineHarness';
+import {
+  expectInitialRatingBackfill,
+  withoutRatingHistory,
+} from './testing/ratingBackfillAssertions';
 
 const TRIP_DEAL_ID = '00000000-0000-4000-8000-000000000111';
 const TRIP_REQUEST_ID = '00000000-0000-4000-8000-000000000112';
@@ -139,13 +143,13 @@ describe('engine seed loading', () => {
     expect(snapshot.collections.deals.size).toBeGreaterThan(0);
     expect(snapshot.collections.documents.size).toBeGreaterThan(0);
     expect(snapshot.collections.payments.size).toBeGreaterThan(0);
-    const stored = {
+    const stored = withoutRatingHistory({
       ...snapshot,
       collections: schemaVersion === 15
         ? { ...snapshot.collections, carrierLanes: new Map(), drivers: new Map(), vehicles: new Map() }
         : snapshot.collections,
       schemaVersion,
-    };
+    });
     const storage = createMemoryStorage(stored);
     const writeFailure = new Error('Migration write failed');
     const replaceAll = vi.spyOn(storage, 'replaceAll').mockRejectedValueOnce(writeFailure);
@@ -161,8 +165,10 @@ describe('engine seed loading', () => {
     const result = await fleet.listVehicles({}, callAs(SeedUserId.ADMIN_4, SeedOrganizationId.CARRIER_1));
 
     expect(result.vehicles).toHaveLength(3);
-    deepStrictEqual(await storage.load(), snapshot);
+    const migrated = await storage.load();
+    expectInitialRatingBackfill(migrated, snapshot);
     await createEngine({ epoch: 'reopened', realTime, storage });
+    deepStrictEqual(await storage.load(), migrated);
     expect(replaceAll).toHaveBeenCalledTimes(2);
   });
 
@@ -176,7 +182,7 @@ describe('engine seed loading', () => {
       throw new Error('Missing seed snapshot');
     }
 
-    const { warehouseTopologies, ...priorCollections } = snapshot.collections;
+    const { warehouseTopologies, ...priorCollections } = withoutRatingHistory(snapshot).collections;
     const stored = { ...snapshot, collections: { ...priorCollections, warehouseTopologies: new Map() }, schemaVersion: 18 };
     const storage = createMemoryStorage(stored);
     const realTime = { now: (): number => 0 };
@@ -191,12 +197,14 @@ describe('engine seed loading', () => {
 
     await createEngine({ epoch: 'migrated', realTime, storage });
     expect(warehouseTopologies.size).toBe(2);
-    deepStrictEqual(await storage.load(), {
+    const migrated = await storage.load();
+    expectInitialRatingBackfill(migrated, {
       ...snapshot,
       collections: { ...priorCollections, warehouseTopologies },
       schemaVersion: ENGINE_SCHEMA_VERSION,
     });
     await createEngine({ epoch: 'reopened', realTime, storage });
+    deepStrictEqual(await storage.load(), migrated);
     expect(replaceAll).toHaveBeenCalledTimes(2);
   });
 

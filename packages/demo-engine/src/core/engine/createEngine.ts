@@ -89,6 +89,7 @@ import {
 } from '../seed/seedWarehouseWorkspaceConfig';
 import { WAREHOUSE_SENSOR_SITE } from '../seed/warehouseSensorConfig';
 import {
+  compareIds,
   createEngineState,
   ENGINE_SCHEMA_VERSION,
   isCurrentSnapshot,
@@ -126,14 +127,6 @@ const getEngineContractRegistry = async (): Promise<FileRegistry> => {
 
 const createClockFromMeta = (meta: EngineMetaValue, realTime: IRealTimeSource): IClock =>
   createScaledClock({ initial: { timeScale: meta.timeScale, worldTimeMs: meta.worldTimeMs }, realTime });
-
-const compareIds = (current: string, prev: string): number => {
-  if (current === prev) {
-    return 0;
-  }
-
-  return current < prev ? -1 : 1;
-};
 
 const ROLE_NAME_SEPARATOR = ', ';
 const ROLE_NAME_LOCALE = 'ru';
@@ -210,30 +203,21 @@ const loadOrSeedSnapshot = async (
 ): Promise<EngineSnapshotValue> => {
   const stored = await options.storage.load();
 
-  if (stored?.meta.seedVersion === SEED_VERSION && Number.isInteger(stored.schemaVersion)
-    && stored.schemaVersion >= MIN_MIGRATABLE_SCHEMA_VERSION && stored.schemaVersion < ENGINE_SCHEMA_VERSION) {
+  const isMigratable = stored?.meta.seedVersion === SEED_VERSION && Number.isInteger(stored.schemaVersion)
+    && stored.schemaVersion >= MIN_MIGRATABLE_SCHEMA_VERSION && stored.schemaVersion < ENGINE_SCHEMA_VERSION;
+  if (stored !== undefined && (isMigratable || isCurrentSnapshot(stored, SEED_VERSION))) {
     try {
-      const { migrateStoredSnapshot } = await import('./migrateStoredSnapshot');
-      const snapshot = await prepareDemoWarehouse(options, await migrateStoredSnapshot(stored, options.demoScenario), false);
-      await options.storage.replaceAll(snapshot);
-
-      return snapshot;
-    }
-    catch (error) {
-      throw new SeedLoadError(error, 'The saved world migration failed');
-    }
-  }
-
-  if (isCurrentSnapshot(stored, SEED_VERSION)) {
-    try {
-      const prepared = await prepareDemoWarehouse(options, stored, false);
+      const snapshot = isMigratable
+        ? await import('./migrateStoredSnapshot').then(module => module.migrateStoredSnapshot(stored, options.demoScenario))
+        : stored;
+      const prepared = await prepareDemoWarehouse(options, snapshot, false);
       if (prepared !== stored) {
         await options.storage.replaceAll(prepared);
       }
       return prepared;
     }
     catch (error) {
-      throw new SeedLoadError(error, 'The demo warehouse could not be prepared');
+      throw new SeedLoadError(error, isMigratable ? 'The saved world migration failed' : 'The demo warehouse could not be prepared');
     }
   }
 
@@ -393,99 +377,52 @@ export const createEngineWithTasks = async (
     }
   }
 
-  const logisticsHandler = deferEngineHandler(async () =>
-    (await import('../modules/logistics/index')).createLogisticsHandler(runtime, supportAudit));
-  const reputationHandler = deferEngineHandler(async () =>
-    (await import('../modules/reputation/reputationService')).createReputationHandler(runtime, supportAudit));
-  const replenishmentPolicyHandler = deferEngineHandler(async () =>
-    (await import('../modules/wms/replenishmentPolicyService')).createReplenishmentPolicyHandler(runtime, supportAudit));
-  const replenishmentProposalHandler = deferEngineHandler(async () =>
-    (await import('../modules/wms/replenishmentProposalService')).createReplenishmentProposalHandler(runtime, supportAudit));
-  const tripDocumentsHandler = deferEngineHandler(async () =>
-    (await import('../modules/logistics/tripDocumentsService')).createTripDocumentsHandler(runtime, supportAudit));
-  const warehouseEquipmentHandler = deferEngineHandler(async () =>
-    (await import('../modules/wms/warehouseEquipmentService')).createWarehouseEquipmentHandler(runtime, supportAudit));
-  const warehouseExpiryPromotionHandler = deferEngineHandler(async () =>
-    (await import('../modules/wms/expiryPromotionService')).createWarehouseExpiryPromotionHandler(runtime, supportAudit));
-  const warehousePickingHandler = deferEngineHandler(async () =>
-    (await import('../modules/wms/warehousePickingService')).createWarehousePickingHandler(runtime, supportAudit));
-  const warehouseReceivingHandler = deferEngineHandler(async () =>
-    (await import('../modules/wms/warehouseReceivingService')).createWarehouseReceivingHandler(runtime, supportAudit));
-  const warehouseReceivingLayoutHandler = deferEngineHandler(async () =>
-    (await import('../modules/wms/warehouseReceivingLayoutService')).createWarehouseReceivingLayoutHandler(runtime, supportAudit));
-  const warehouseSensorHandler = deferEngineHandler(async () =>
-    (await import('../modules/wms/warehouseSensorService')).createWarehouseSensorHandler(runtime, supportAudit));
-  const warehouseStaffProfileHandler = deferEngineHandler(async () =>
-    (await import('../modules/wms/warehouseStaffProfileService')).createWarehouseStaffProfileHandler(runtime, supportAudit));
-  const warehouseStaffPresenceHandler = deferEngineHandler(async () =>
-    (await import('../modules/wms/warehouseStaffPresenceService')).createWarehouseStaffPresenceHandler(runtime, supportAudit));
-  const warehouseStockForecastHandler = deferEngineHandler(async () =>
-    (await import('../modules/wms/warehouseStockForecastService')).createWarehouseStockForecastHandler(runtime, supportAudit));
-  const warehouseStockHandler = deferEngineHandler(async () =>
-    (await import('../modules/wms/warehouseStockService')).createWarehouseStockHandler(runtime, supportAudit));
+  const deferredServices = new Map(Object.entries({
+    'logistics.v1.LogisticsService': async () =>
+      (await import('../modules/logistics/index')).createLogisticsHandler,
+    'logistics.v1.TripDocumentsService': async () =>
+      (await import('../modules/logistics/tripDocumentsService')).createTripDocumentsHandler,
+    'reputation.v1.OrganizationRatingService': async () =>
+      (await import('../modules/reputation/ratingReads')).createOrganizationRatingHandler,
+    'reputation.v1.ReputationService': async () =>
+      (await import('../modules/reputation/reputationService')).createReputationHandler,
+    'wms.v1.ReplenishmentPolicyService': async () =>
+      (await import('../modules/wms/replenishmentPolicyService')).createReplenishmentPolicyHandler,
+    'wms.v1.ReplenishmentProposalService': async () =>
+      (await import('../modules/wms/replenishmentProposalService')).createReplenishmentProposalHandler,
+    'wms.v1.WarehouseEquipmentService': async () =>
+      (await import('../modules/wms/warehouseEquipmentService')).createWarehouseEquipmentHandler,
+    'wms.v1.WarehouseExpiryPromotionService': async () =>
+      (await import('../modules/wms/expiryPromotionService')).createWarehouseExpiryPromotionHandler,
+    'wms.v1.WarehousePickingService': async () =>
+      (await import('../modules/wms/warehousePickingService')).createWarehousePickingHandler,
+    'wms.v1.WarehouseReceivingLayoutService': async () =>
+      (await import('../modules/wms/warehouseReceivingLayoutService')).createWarehouseReceivingLayoutHandler,
+    'wms.v1.WarehouseReceivingService': async () =>
+      (await import('../modules/wms/warehouseReceivingService')).createWarehouseReceivingHandler,
+    'wms.v1.WarehouseSensorService': async () =>
+      (await import('../modules/wms/warehouseSensorService')).createWarehouseSensorHandler,
+    'wms.v1.WarehouseStaffPresenceService': async () =>
+      (await import('../modules/wms/warehouseStaffPresenceService')).createWarehouseStaffPresenceHandler,
+    'wms.v1.WarehouseStaffProfileService': async () =>
+      (await import('../modules/wms/warehouseStaffProfileService')).createWarehouseStaffProfileHandler,
+    'wms.v1.WarehouseStockForecastService': async () =>
+      (await import('../modules/wms/warehouseStockForecastService')).createWarehouseStockForecastHandler,
+    'wms.v1.WarehouseStockService': async () =>
+      (await import('../modules/wms/warehouseStockService')).createWarehouseStockHandler,
+    'wms.v1.YardQueuePolicyService': async () =>
+      (await import('../modules/wms/yardQueuePolicyService')).createYardQueuePolicyHandler,
+  }).map(([service, load]) => [service, deferEngineHandler(async () => (await load())(runtime, supportAudit))]));
   const warehouseLayoutSessionHandler = deferEngineHandler(async () =>
     (await import('../modules/wms/warehouseLayoutSessionHandlers')).createWarehouseLayoutSessionHandler(runtime, supportAudit));
   const warehouseTopologyHandler = deferEngineHandler(async () =>
     (await import('../modules/wms/warehouseTopologyService')).createWarehouseTopologyHandler(runtime, supportAudit));
-  const yardQueuePolicyHandler = deferEngineHandler(async () =>
-    (await import('../modules/wms/yardQueuePolicyService')).createYardQueuePolicyHandler(runtime, supportAudit));
   const handle: IDemoEngine['handle'] = (request, tabId) => queue.enqueue(() => {
     const { pathname } = new URL(request.url);
-
-    if (pathname.startsWith('/reputation.v1.ReputationService/')) {
-      return reputationHandler(request);
-    }
-
-    if (pathname.startsWith('/wms.v1.ReplenishmentPolicyService/')) {
-      return replenishmentPolicyHandler(request);
-    }
-
-    if (pathname.startsWith('/wms.v1.ReplenishmentProposalService/')) {
-      return replenishmentProposalHandler(request);
-    }
-
-    if (pathname.startsWith('/wms.v1.WarehouseEquipmentService/')) {
-      return warehouseEquipmentHandler(request);
-    }
-
-    if (pathname.startsWith('/wms.v1.WarehouseExpiryPromotionService/')) {
-      return warehouseExpiryPromotionHandler(request);
-    }
-
-    if (pathname.startsWith('/wms.v1.WarehousePickingService/')) {
-      return warehousePickingHandler(request);
-    }
-
-    if (pathname.startsWith('/wms.v1.WarehouseReceivingService/')) {
-      return warehouseReceivingHandler(request);
-    }
-
-    if (pathname.startsWith('/wms.v1.WarehouseReceivingLayoutService/')) {
-      return warehouseReceivingLayoutHandler(request);
-    }
-
-    if (pathname.startsWith('/wms.v1.WarehouseSensorService/')) {
-      return warehouseSensorHandler(request);
-    }
-
-    if (pathname.startsWith('/wms.v1.WarehouseStaffProfileService/')) {
-      return warehouseStaffProfileHandler(request);
-    }
-
-    if (pathname.startsWith('/wms.v1.WarehouseStaffPresenceService/')) {
-      return warehouseStaffPresenceHandler(request);
-    }
-
-    if (pathname.startsWith('/wms.v1.WarehouseStockForecastService/')) {
-      return warehouseStockForecastHandler(request);
-    }
-
-    if (pathname.startsWith('/wms.v1.WarehouseStockService/')) {
-      return warehouseStockHandler(request);
-    }
-
-    if (pathname.startsWith('/wms.v1.YardQueuePolicyService/')) {
-      return yardQueuePolicyHandler(request);
+    const separator = pathname.indexOf('/', 1);
+    const deferred = separator < 0 ? undefined : deferredServices.get(pathname.slice(1, separator));
+    if (deferred !== undefined) {
+      return deferred(request);
     }
 
     if (pathname.startsWith('/wms.v1.')) {
@@ -498,11 +435,7 @@ export const createEngineWithTasks = async (
       return service(request, context);
     }
 
-    if (pathname.startsWith('/logistics.v1.TripDocumentsService/')) {
-      return tripDocumentsHandler(request);
-    }
-
-    return pathname.startsWith('/logistics.v1.LogisticsService/') ? logisticsHandler(request) : handler(request);
+    return handler(request);
   });
 
   let refreshStaffShifts = createWarehouseStaffShiftRefresh(runtime);

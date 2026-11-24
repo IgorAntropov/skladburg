@@ -107,7 +107,7 @@ export const createCatalogShowcaseService = (runtime: IModuleRuntime): ServiceIm
     destination: ShowcaseDestinationValue,
     records: ISupplierRecords,
     availability: readonly WarehouseAvailability[] | undefined,
-  ): ShowcaseListing => projectShowcaseListing({
+  ): ShowcaseListing => projectShowcaseListing(read, {
     ...pair,
     availability,
     destination,

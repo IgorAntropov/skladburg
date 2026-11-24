@@ -636,6 +636,7 @@ const EXPECTED_SERVER_ONLY_FIELDS: readonly string[] = [
   'notification.v1.DigestItem.link.target',
   'notification.v1.ListNotificationsRequest.page',
   'organization.v1.ListOrganizationShowcasesRequest.page',
+  'reputation.v1.ListOrganizationRatingChangesRequest.page',
   'reputation.v1.ReviewRatings.carrier',
   'reputation.v1.ReviewRatings.customer',
   'reputation.v1.ReviewRatings.supplier',

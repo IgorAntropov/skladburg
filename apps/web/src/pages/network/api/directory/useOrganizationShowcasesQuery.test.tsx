@@ -100,7 +100,7 @@ describe('useOrganizationShowcasesQuery', () => {
       queryKey: organizationShowcaseKeys.list(TEST_ORGANIZATION_ID, FILTERED),
     });
 
-    expect(query?.meta).toEqual({ channels: [] });
+    expect(query?.meta).toEqual({ channels: [`org:${TEST_ORGANIZATION_ID}`], eventCases: ['organizationRatingChanged'] });
     expect(result.current.data?.map(organization => organization.id)).toEqual(['org-1', 'org-2', 'org-3']);
     expect(listOrganizationShowcases).toHaveBeenCalledTimes(2);
     expect(listOrganizationShowcases.mock.calls[0]?.[0]).toMatchObject({

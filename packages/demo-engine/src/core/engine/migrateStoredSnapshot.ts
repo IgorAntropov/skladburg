@@ -24,6 +24,7 @@ const PRE_REPLENISHMENT_APPROVAL_SCHEMA_VERSION = 32;
 const PRE_REPLENISHMENT_AUTO_APPROVAL_SCHEMA_VERSION = 33;
 const PRE_EXPIRY_PROMOTION_SCHEMA_VERSION = 34;
 const PRE_DEAL_REVIEW_SCHEMA_VERSION = 35;
+const PRE_RATING_SCHEMA_VERSION = 36;
 
 const addStockCollections = (snapshot: EngineSnapshotValue): EngineSnapshotValue => ({
   ...snapshot,
@@ -115,7 +116,7 @@ const migrateWarehouseState = async (stored: EngineSnapshotValue): Promise<Engin
   return addStockCollections(addWarehouseTopologies(migrated));
 };
 
-export const migrateStoredSnapshot = async (
+const migratePreviousSnapshot = async (
   stored: EngineSnapshotValue,
   scenario: DemoScenarioValue | undefined,
 ): Promise<EngineSnapshotValue> => {
@@ -158,4 +159,26 @@ export const migrateStoredSnapshot = async (
     ? { ...snapshot, schemaVersion: ENGINE_SCHEMA_VERSION }
     : addWarehouseStaff(await migrateWarehouseState(snapshot));
   return addSeedWarehouseEquipment(world, scenario);
+};
+
+export const migrateStoredSnapshot = async (
+  stored: EngineSnapshotValue,
+  scenario: DemoScenarioValue | undefined,
+): Promise<EngineSnapshotValue> => {
+  const emptyRatings = { ...stored, collections: { ...stored.collections, profileRatings: new Map(), ratingChanges: new Map() } };
+  const migrated = stored.schemaVersion === PRE_RATING_SCHEMA_VERSION
+    ? { ...emptyRatings, schemaVersion: ENGINE_SCHEMA_VERSION }
+    : await migratePreviousSnapshot(emptyRatings, scenario);
+  if (migrated.collections.deals.size === 0 && migrated.collections.dealReviews.size === 0) {
+    return migrated;
+  }
+
+  const [{ createEngineState }, { initializeOrganizationRatings }] = await Promise.all([
+    import('../state/engineState'),
+    import('../modules/reputation/organizationRatings'),
+  ]);
+  const state = createEngineState(migrated);
+  const outcome = state.transact(migrated.meta.worldTimeMs, initializeOrganizationRatings, () => migrated.meta);
+  outcome.apply();
+  return state.toSnapshot(migrated.meta);
 };

@@ -29,7 +29,10 @@ import {
   prepareDealSubmission,
 } from './dealCatalog';
 import { runDealCommand } from './dealCommand';
-import { createDealDeadlines } from './dealDeadlines';
+import {
+  clearDealDeadlines,
+  createDealDeadlines,
+} from './dealDeadlines';
 import {
   failDealValidation,
   sumDealLines,
@@ -59,8 +62,8 @@ export const createDealNegotiationHandlers = (
       next.desiredDate = offer.desiredDate;
       next.shipFromWarehouseId = offer.shipFromWarehouseId;
       next.counterOffer = undefined;
-      next.deadlines = createDealDeadlines(runtime, transaction, next, 'clear');
-      reserveStock?.(transaction, runtime, next, caller.organizationId === next.supplierOrganizationId ? caller.user.id : '');
+      next.deadlines = clearDealDeadlines(next);
+      reserveStock?.(transaction, runtime, next, '');
       return next;
     },
     headers: context.requestHeader,
@@ -80,7 +83,7 @@ export const createDealNegotiationHandlers = (
       checkCurrentDealLines(runtime, transaction, deal, deal.lines, request.shipFromWarehouseId, availabilityFor);
       const next = clone(DealSchema, deal);
       next.shipFromWarehouseId = request.shipFromWarehouseId;
-      next.deadlines = createDealDeadlines(runtime, transaction, next, 'clear');
+      next.deadlines = clearDealDeadlines(next);
       const batchId = confirmPromotion?.(runtime, transaction, next);
       reserveStock?.(transaction, runtime, next, caller.user.id, batchId);
       return next;

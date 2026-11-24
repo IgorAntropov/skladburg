@@ -579,6 +579,11 @@ const dealReviewFormLazyRestriction: LazyModuleRestrictionValue = {
   regex: '(^|/)(DealReviewForm|usePublishDealReview)(\\.[^/]+)?$',
 };
 
+const organizationRatingLazyRestriction: LazyModuleRestrictionValue = {
+  moduleLabel: 'the organization rating chunk',
+  regex: '(^|/)(OrganizationReputation|OrganizationRatingHistory|useOrganizationRatingHistory)(\\.[^/]+)?$',
+};
+
 const networkInspectorChunkLazyRestriction: LazyModuleRestrictionValue = {
   moduleLabel: 'the network inspector chunk',
   regex: '(^|/)inspector(/|$)',
@@ -1577,6 +1582,13 @@ export default defineConfig(
       [networkInspectorChunkLazyRestriction, networkSitesChunkLazyRestriction, networkMiniMapChunkLazyRestriction],
       [...sceneBoundaryImportRestrictions, ...sectionCatalogImportRestrictions],
     ),
+  },
+  {
+    files: [
+      'apps/web/src/pages/network/ui/organization-card/OrganizationInspector.tsx',
+      'apps/web/src/pages/network/ui/organization-rating/OrganizationRating.tsx',
+    ],
+    rules: createLazyModuleRules([organizationRatingLazyRestriction], sourceBoundaryImportRestrictions),
   },
   {
     files: garagePageFiles,

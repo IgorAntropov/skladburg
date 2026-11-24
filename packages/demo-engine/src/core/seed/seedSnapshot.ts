@@ -86,6 +86,8 @@ type UnseededTableName
     | 'importJobs'
     | 'payments'
     | 'productLinks'
+    | 'profileRatings'
+    | 'ratingChanges'
     | 'replenishmentApprovalReceipts'
     | 'replenishmentAutoApprovals'
     | 'replenishmentNotificationEpisodes'

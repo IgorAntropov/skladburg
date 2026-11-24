@@ -16,7 +16,6 @@ import type {
   NetworkMapSiteValue,
 } from '@/entities/network';
 
-import { loadOrganizationReviews } from '@/features/deal-review';
 import {
   loadRequisitesPanel,
   useRequisitesView,
@@ -24,6 +23,7 @@ import {
 import { useActingContext } from '@/shared/api';
 import { useI18n } from '@/shared/i18n';
 import { cn } from '@/shared/lib/cn';
+import { createCachedModuleLoader } from '@/shared/lib/module-loader';
 import { AddressLink } from '@/shared/routing';
 import {
   Skeleton,
@@ -62,6 +62,8 @@ interface OrganizationInspectorProps {
 }
 
 const CITY_LINK_CLASS_NAME = cn(INSPECTOR_LINK_CLASS_NAME, 'inline-flex min-h-11 items-center');
+
+const loadOrganizationReputation = createCachedModuleLoader(() => import('./OrganizationReputation'));
 
 const SITE_LINK_CLASS_NAME = [
   'flex min-h-16 items-center justify-between gap-2 rounded-control border border-line px-3 py-2',
@@ -168,11 +170,11 @@ const OrganizationCardBody = ({
           : <p className="text-base text-on-panel-muted">{t('organization.directory.noCities')}</p>}
       </section>
       <NetworkChunkSlot
-        loader={loadOrganizationReviews}
+        loader={loadOrganizationReputation}
         loadingLabel={t('routing.section.loading')}
         skeleton={<Skeleton className="h-16" />}
       >
-        {({ OrganizationReviews }) => <OrganizationReviews organizationId={card.id} />}
+        {({ OrganizationReputation }) => <OrganizationReputation organizationId={card.id} />}
       </NetworkChunkSlot>
       {isOwn && <OrganizationRequisites ref={requisitesButtonRef} />}
     </div>

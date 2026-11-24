@@ -2278,6 +2278,17 @@ describe('eslint.config.ts with the local rules', () => {
       expect(await readLazyMessages(toDynamicImport(specifier), path)).toEqual([]);
     });
 
+    it.each([
+      ['organization-card/OrganizationInspector.tsx', './OrganizationReputation'],
+      ['organization-rating/OrganizationRating.tsx', './OrganizationRatingHistory'],
+      ['organization-rating/OrganizationRating.tsx', '../../api/rating/useOrganizationRatingHistory'],
+    ])('keeps the organization rating import %s → %s behind its lazy boundary', async (file, specifier) => {
+      const path = fileURLToPath(new URL(`../../apps/web/src/pages/network/ui/${file}`, import.meta.url));
+      expect(await readLazyMessages(toValueImport(specifier), path)).toEqual([expect.stringContaining('organization rating chunk')]);
+      expect(await readLazyMessages(toTypeImport(specifier), path)).toEqual([]);
+      expect(await readLazyMessages(toDynamicImport(specifier), path)).toEqual([]);
+    });
+
     describe('the lazy chunk of create-warehouse', () => {
       it.each([
         ['the form view from the button', './form/CreateWarehouseFormBody', createWarehouseButtonFilePath],

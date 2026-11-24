@@ -233,8 +233,9 @@ it('publishes once across tabs and retries, exposes only ratings, and restores a
   }]);
   expect(JSON.stringify(reviews)).not.toContain(CUSTOMER_ID);
   expect(JSON.stringify(reviews)).not.toContain(DEAL_ID);
-  expect(events).toHaveLength(1);
-  expect(events[0]?.payload).toMatchObject({ case: 'organizationReviewsChanged', value: {} });
+  expect(events.map(event => event.payload)).toMatchObject([
+    { case: 'organizationReviewsChanged', value: {} }, { case: 'organizationRatingChanged', value: {} },
+  ]);
   expect(readErrorDetail(await captureError(client.listOrganizationReviews({ organizationId: SUPPLIER_ID }, UNVERIFIED_VIEWER))).code)
     .toBe(ErrorCode.NOT_FOUND);
 

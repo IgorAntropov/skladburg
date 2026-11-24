@@ -17,7 +17,6 @@ const SPHERES_CELL_INDEX = 2;
 const OWN_MARK_TEXT = 'вы';
 const REQUISITES_LABELS = ['Реквизиты', 'Юридическое название', 'ИНН', 'КПП', 'ОГРН'] as const;
 const READ_NATURAL_WIDTH_SCRIPT = `document.querySelector('[data-testid="organization-card-logo"]')?.naturalWidth ?? 0`;
-const LEVEL_FOUR_HINT = 'Надёжные партнёры появятся, когда в сети закроются первые сделки';
 
 export interface DirectoryFiltersValue {
   close: () => Promise<void>;
@@ -174,7 +173,7 @@ export const createOrganizationDirectoryRobot = (page: Page): OrganizationDirect
     },
     async expectLevelFourHint(): Promise<void> {
       await expect(listRows).toHaveCount(0);
-      await expect(tabPanel.getByText(LEVEL_FOUR_HINT)).toBeVisible();
+      await expect(tabPanel.getByTestId('organization-directory-level-four-empty')).toBeVisible();
     },
     async expectNoTableButton(): Promise<void> {
       await expect(filtersToggle).toBeVisible();

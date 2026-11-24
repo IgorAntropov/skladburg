@@ -35,6 +35,7 @@ import { CalendarDateSchema } from '@skladburg/contracts/common/v1/date';
 import { MoneySchema } from '@skladburg/contracts/common/v1/money';
 import { ProfileKind } from '@skladburg/contracts/organization/v1/organization';
 
+import type { IStateReader } from '../../../state/index';
 import type {
   CityAvailabilityValue,
   QuoteValue,
@@ -42,6 +43,7 @@ import type {
 import type { ShowcaseDestinationValue } from './showcaseDestination';
 
 import { RU_BUSINESS_CALENDAR } from '../../../calendar/ruBusinessCalendar';
+import { effectiveVerificationLevel } from '../../../state/ratingRecords';
 import { cloneOrganizationLogo } from '../../../visibility/index';
 import { SUPPORTED_CURRENCY_CODE } from '../catalogRules';
 import {
@@ -108,10 +110,13 @@ const buildQuotes = (
   }).map(projectQuote);
 };
 
-export const projectShowcaseListing = (input: ShowcaseProjectionInputValue): ShowcaseListing => {
+export const projectShowcaseListing = (read: IStateReader, input: ShowcaseProjectionInputValue): ShowcaseListing => {
   const { listing, listingPrice, product, supplier } = input;
   const cities = projectCityAvailability(input.availability ?? listing.availability, input.warehouses);
   const supplierProfile = supplier.profiles.find(profile => profile.kind === ProfileKind.SUPPLIER);
+  const verificationLevel = supplierProfile === undefined
+    ? 0
+    : effectiveVerificationLevel(read, supplier.id, supplierProfile.kind, supplierProfile.verificationLevel);
 
   return create(ShowcaseListingSchema, {
     baseUnit: product.baseUnit,
@@ -136,7 +141,7 @@ export const projectShowcaseListing = (input: ShowcaseProjectionInputValue): Sho
       logo: cloneOrganizationLogo(supplier),
       name: supplier.name,
       organizationId: supplier.id,
-      verificationLevel: supplierProfile?.verificationLevel ?? 0,
+      verificationLevel,
     }),
     tiers: listingPrice.tiers.map(tier => clone(PriceTierSchema, tier)),
     vatRate: product.vatRate,

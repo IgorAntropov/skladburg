@@ -1,6 +1,10 @@
 import type { Client } from '@connectrpc/connect';
 import type { DigestItem } from '@skladburg/contracts/notification/v1/notification';
 
+import {
+  create,
+  toBinary,
+} from '@bufbuild/protobuf';
 import { createClient } from '@connectrpc/connect';
 import { createRouterTransport } from '@connectrpc/connect';
 import { ObjectKind } from '@skladburg/contracts/common/v1/object_link';
@@ -9,10 +13,13 @@ import {
   NotificationService,
 } from '@skladburg/contracts/notification/v1/notification';
 import {
+  OrganizationProfileSchema,
+  OrganizationSchema,
   OrganizationService,
   ProfileKind,
 } from '@skladburg/contracts/organization/v1/organization';
 import { OrganizationShowcaseService } from '@skladburg/contracts/organization/v1/showcase';
+import { ProfileRatingSchema } from '@skladburg/contracts/reputation/v1/organization_rating';
 import {
   describe,
   expect,
@@ -24,6 +31,7 @@ import {
   SeedUserId,
   SeedWarehouseId,
 } from '../../seed/index';
+import { profileRatingKey } from '../../state/ratingRecords';
 import { createOrganizationShowcaseService } from '../identity/index';
 import { createOrganizationService } from '../organizationService';
 import { callAs } from '../testing/moduleHarness';
@@ -176,6 +184,28 @@ describe('NotificationService.getDigest', () => {
     expect(carrier?.link?.target?.id).toBe(CARRIER.organizationId);
     expect(supplier?.count).toBe(0);
     expect(supplier?.nextLevel).toBe(1);
+  });
+
+  it('omits the next level when the organization has earned level four in a role', async () => {
+    const kit = await createDigestHarness();
+    const { organizationId } = CARRIER;
+    const role = ProfileKind.CARRIER;
+    await kit.harness.runtime.command((transaction) => {
+      const organization = create(OrganizationSchema, transaction.get('organizations', organizationId));
+      organization.profiles = [create(OrganizationProfileSchema, { kind: role, verificationLevel: 3 })];
+      transaction.put('organizations', organization);
+    });
+    await kit.harness.runtime.command((transaction) => {
+      transaction.put('profileRatings', {
+        bytes: toBinary(ProfileRatingSchema, create(ProfileRatingSchema, { role, verificationLevel: 4 })),
+        id: profileRatingKey(organizationId, role),
+        organizationId,
+        revision: 1,
+        verificationLevel: 4,
+      });
+    });
+
+    expect(findItem(await readDigest(kit, CARRIER), DigestItemKind.VERIFICATION_NEXT_LEVEL)).toBeUndefined();
   });
 
   it('shows an unverified organization neither partners nor a zero count', async () => {

@@ -24,6 +24,8 @@ message ExpiryPromotionsChanged {}
 
 message OrganizationReviewsChanged {}
 
+message OrganizationRatingChanged {}
+
 message Event {
   string channel = 1;
   uint64 seq = 2;
@@ -51,5 +53,6 @@ message Event {
     wms.v1.ReplenishmentPolicyChanged replenishment_policy_changed = 28;
     ExpiryPromotionsChanged expiry_promotions_changed = 29;
     OrganizationReviewsChanged organization_reviews_changed = 30;
+    OrganizationRatingChanged organization_rating_changed = 31;
   }
 }

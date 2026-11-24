@@ -1,5 +1,6 @@
 import {
   create,
+  toBinary,
   toJson,
 } from '@bufbuild/protobuf';
 import { ListingSchema } from '@skladburg/contracts/catalog/v1/catalog';
@@ -11,6 +12,7 @@ import {
 import { EntityKind } from '@skladburg/contracts/common/v1/entity';
 import { ErrorCode } from '@skladburg/contracts/common/v1/error';
 import { ProfileKind } from '@skladburg/contracts/organization/v1/organization';
+import { ProfileRatingSchema } from '@skladburg/contracts/reputation/v1/organization_rating';
 import {
   describe,
   expect,
@@ -23,6 +25,7 @@ import {
   SeedOrganizationId,
   SeedWarehouseId,
 } from '../../../seed/index';
+import { profileRatingKey } from '../../../state/ratingRecords';
 import {
   callForOutcome,
   createModuleHarness,
@@ -66,6 +69,28 @@ describe('who sees a listing on the showcase', () => {
     expect(shown?.productName).toBe(product.name);
     expect(shown?.supplier?.organizationId).toBe(SeedOrganizationId.SUPPLIER_1);
     expect(shown?.supplier?.verificationLevel).toBe(2);
+  });
+
+  it('projects the supplier rating level without writing it to the administrative profile', async () => {
+    const harness = createModuleHarness();
+    const organizationId = SeedOrganizationId.SUPPLIER_1;
+    const role = ProfileKind.SUPPLIER;
+    await setProfiles(harness, organizationId, [{ kind: role, verificationLevel: 3 }]);
+    const { listing } = await createShowcaseListing(harness);
+    await harness.runtime.command((transaction) => {
+      transaction.put('profileRatings', {
+        bytes: toBinary(ProfileRatingSchema, create(ProfileRatingSchema, { role, verificationLevel: 4 })),
+        id: profileRatingKey(organizationId, role),
+        organizationId,
+        revision: 1,
+        verificationLevel: 4,
+      });
+    });
+
+    const response = await listFullShowcase(harness.catalogShowcase, {}, CUSTOMER_CALL);
+
+    expect(response.listings.find(candidate => candidate.id === listing.id)?.supplier?.verificationLevel).toBe(4);
+    expect(harness.state.read.get('organizations', organizationId)?.profiles[0]?.verificationLevel).toBe(3);
   });
 
   it('does not show a draft', async () => {

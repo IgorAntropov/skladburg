@@ -53,6 +53,10 @@ import {
   createSpyStorage,
   createTestEngine,
 } from '../../engine/testing/engineHarness';
+import {
+  expectInitialRatingBackfill,
+  withoutRatingHistory,
+} from '../../engine/testing/ratingBackfillAssertions';
 import { createSeedSnapshot } from '../../seed/index';
 import {
   SeedCityId,
@@ -600,7 +604,7 @@ it('preserves an open picking task across migration from version 22', async () =
   if (snapshot === undefined) {
     throw new Error('Missing previous world');
   }
-  const storage = createSpyStorage({ ...snapshot, schemaVersion: 22 });
+  const storage = createSpyStorage(withoutRatingHistory({ ...snapshot, schemaVersion: 22 }));
 
   const migrated = createOutboundClients((await createTestEngine({ storage })).engine);
   const { tasks } = await migrated.picking.listPickingTasks({ warehouseId: WAREHOUSE }, SUPPLIER);
@@ -608,7 +612,7 @@ it('preserves an open picking task across migration from version 22', async () =
   expect(tasks).toMatchObject([
     { dealId: deal.id, status: PickingTaskStatus.OPEN, units: [{ handlingUnit: { id: unitId, sscc: SSCC } }], version: 1 },
   ]);
-  expect(await storage.load()).toEqual({ ...snapshot, schemaVersion: ENGINE_SCHEMA_VERSION });
+  expectInitialRatingBackfill(await storage.load(), { ...snapshot, schemaVersion: ENGINE_SCHEMA_VERSION });
 });
 
 it('uses another warehouse when the first cannot fill the order with whole handling units', async () => {

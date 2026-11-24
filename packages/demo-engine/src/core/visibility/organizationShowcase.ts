@@ -1,10 +1,6 @@
-import {
-  clone,
-  create,
-} from '@bufbuild/protobuf';
+import { create } from '@bufbuild/protobuf';
 import {
   type Organization,
-  OrganizationProfileSchema,
   ProfileKind,
   type Sphere,
 } from '@skladburg/contracts/organization/v1/organization';
@@ -19,6 +15,7 @@ import { compareIds } from '../state/index';
 import {
   cloneOrganizationLogo,
   isOrganizationVisibleToViewer,
+  projectOrganizationProfiles,
 } from './organizationVisibility';
 
 export interface OrganizationShowcaseFilterValue {
@@ -29,13 +26,14 @@ export interface OrganizationShowcaseFilterValue {
 
 const NAME_COLLATOR = new Intl.Collator('ru', { sensitivity: 'base' });
 
-export const projectOrganizationShowcase = (organization: Organization): OrganizationShowcase => create(OrganizationShowcaseSchema, {
-  id: organization.id,
-  logo: cloneOrganizationLogo(organization),
-  name: organization.name,
-  profiles: organization.profiles.map(profile => clone(OrganizationProfileSchema, profile)),
-  sphereIds: [...organization.sphereIds],
-});
+export const projectOrganizationShowcase = (read: IStateReader, organization: Organization): OrganizationShowcase =>
+  create(OrganizationShowcaseSchema, {
+    id: organization.id,
+    logo: cloneOrganizationLogo(organization),
+    name: organization.name,
+    profiles: projectOrganizationProfiles(read, organization),
+    sphereIds: [...organization.sphereIds],
+  });
 
 export const collectSphereSubtreeIds = (spheres: readonly Sphere[], rootSphereId: string): ReadonlySet<string> => {
   const subtree = new Set<string>();
@@ -58,7 +56,7 @@ export const collectSphereSubtreeIds = (spheres: readonly Sphere[], rootSphereId
   return subtree;
 };
 
-const matchesProfile = (organization: Organization, filter: OrganizationShowcaseFilterValue): boolean =>
+const matchesProfile = (organization: OrganizationShowcase, filter: OrganizationShowcaseFilterValue): boolean =>
   organization.profiles.some(profile =>
     (filter.profileKind === ProfileKind.UNSPECIFIED || profile.kind === filter.profileKind)
     && profile.verificationLevel >= filter.minVerificationLevel);
@@ -79,9 +77,9 @@ export const listVisibleOrganizationShowcases = (
   return read.list('organizations')
     .filter(organization =>
       isOrganizationVisibleToViewer(read, viewerOrganizationId, organization)
-      && matchesSphere(organization, sphereIds)
-      && matchesProfile(organization, filter))
-    .map(projectOrganizationShowcase)
+      && matchesSphere(organization, sphereIds))
+    .map(organization => projectOrganizationShowcase(read, organization))
+    .filter(organization => matchesProfile(organization, filter))
     .sort(compareShowcases);
 };
 
@@ -93,6 +91,6 @@ export const getVisibleOrganizationShowcase = (
   const target = read.get('organizations', targetOrganizationId);
 
   return target !== undefined && isOrganizationVisibleToViewer(read, viewerOrganizationId, target)
-    ? projectOrganizationShowcase(target)
+    ? projectOrganizationShowcase(read, target)
     : undefined;
 };

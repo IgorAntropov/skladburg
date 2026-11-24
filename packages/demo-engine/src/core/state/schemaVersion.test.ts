@@ -972,6 +972,12 @@ const EXPIRY_PROMOTION_SHAPE_FINGERPRINT = [
   + 'supplierOrganizationId:string,unitPriceMinor:bigint,warehouseId:string}',
 ].sort();
 
+const DEAL_REVIEW_SHAPE_FINGERPRINT = [
+  ...EXPIRY_PROMOTION_SHAPE_FINGERPRINT,
+  'collection.dealReviews:{authorOrganizationId:string,dealId:string,id:string,publishedAtMs:number,reviewBytes:bytes,'
+  + 'targetOrganizationId:string}',
+].sort();
+
 const SHAPE_FINGERPRINTS = {
   ...PRE_SETTLEMENT_SHAPE_FINGERPRINTS,
   24: PRE_SETTLEMENT_SHAPE_FINGERPRINTS[23] ?? [],
@@ -993,10 +999,11 @@ const SHAPE_FINGERPRINTS = {
   ].sort(),
   34: REPLENISHMENT_AUTO_APPROVAL_SHAPE_FINGERPRINT,
   35: EXPIRY_PROMOTION_SHAPE_FINGERPRINT,
-  36: [
-    ...EXPIRY_PROMOTION_SHAPE_FINGERPRINT,
-    'collection.dealReviews:{authorOrganizationId:string,dealId:string,id:string,publishedAtMs:number,reviewBytes:bytes,'
-    + 'targetOrganizationId:string}',
+  36: DEAL_REVIEW_SHAPE_FINGERPRINT,
+  37: [
+    ...DEAL_REVIEW_SHAPE_FINGERPRINT,
+    'collection.profileRatings:{bytes:bytes,id:string,organizationId:string,revision:number,verificationLevel:number}',
+    'collection.ratingChanges:{bytes:bytes,id:string,organizationId:string,revision:number}',
   ].sort(),
 } as Readonly<Record<number, readonly string[]>>;
 
@@ -1089,6 +1096,14 @@ const populatedTask: SchedulerTaskValue = {
     transaction.put('dealReviews', {
       authorOrganizationId: SeedOrganizationId.CUSTOMER_1, dealId: 'fingerprint-deal', id: 'fingerprint-review',
       publishedAtMs: transaction.worldTimeMs, reviewBytes: Uint8Array.of(), targetOrganizationId: SeedOrganizationId.SUPPLIER_1,
+    });
+    transaction.put('profileRatings', {
+      bytes: Uint8Array.of(), id: 'fingerprint-profile-rating', organizationId: SeedOrganizationId.SUPPLIER_1,
+      revision: 1, verificationLevel: 2,
+    });
+    transaction.put('ratingChanges', {
+      bytes: Uint8Array.of(), id: 'fingerprint-rating-change',
+      organizationId: SeedOrganizationId.SUPPLIER_1, revision: 1,
     });
     transaction.put('expiryPromotions', {
       batchId: 'fingerprint-batch', dealId: 'fingerprint-deal', destinationIds: ['fingerprint-destination'], expiryDate: '2026-10-16',
@@ -1228,11 +1243,13 @@ describe('schema version of a snapshot', () => {
     expect(isCurrentSnapshot({ ...empty, schemaVersion: 1 }, empty.meta.seedVersion)).toBe(false);
   });
 
-  it('is version 36 with an empty deal review collection', () => {
+  it('is version 37 with empty review and rating collections', () => {
     const { collections, meta } = createSeedSnapshot();
 
-    expect(ENGINE_SCHEMA_VERSION).toBe(36);
+    expect(ENGINE_SCHEMA_VERSION).toBe(37);
     expect(collections.dealReviews.size).toBe(0);
+    expect(collections.profileRatings.size).toBe(0);
+    expect(collections.ratingChanges.size).toBe(0);
     expect(collections.expiryPromotions.size).toBe(0);
     expect(collections.replenishmentApprovalReceipts.size).toBe(0);
     expect(collections.replenishmentAutoApprovals.size).toBe(0);

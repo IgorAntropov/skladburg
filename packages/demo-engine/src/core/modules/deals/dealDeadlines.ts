@@ -20,6 +20,11 @@ import {
 import { RU_BUSINESS_CALENDAR } from '../../calendar/ruBusinessCalendar';
 import { DEAL_DEADLINE_RULES } from './dealDeadlineRules';
 
+export const clearDealDeadlines = (deal: Deal): DealDeadlines => create(DealDeadlinesSchema, {
+  calendarVersion: deal.deadlines?.calendarVersion,
+  timeZone: deal.deadlines?.timeZone,
+});
+
 export const createDealDeadlines = (
   runtime: IModuleRuntime,
   transaction: IStateTransaction,
@@ -28,10 +33,7 @@ export const createDealDeadlines = (
   startAtMs: number = transaction.worldTimeMs,
 ): DealDeadlines => {
   if (kind === 'clear') {
-    return create(DealDeadlinesSchema, {
-      calendarVersion: deal.deadlines?.calendarVersion,
-      timeZone: deal.deadlines?.timeZone,
-    });
+    return clearDealDeadlines(deal);
   }
 
   const warehouse = transaction.get('warehouses', deal.shipToWarehouseId);

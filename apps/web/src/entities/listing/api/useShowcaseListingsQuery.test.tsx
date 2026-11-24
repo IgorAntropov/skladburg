@@ -107,7 +107,9 @@ describe('useShowcaseListingsQuery', () => {
       queryKey: listingKeys.showcase(TEST_ORGANIZATION_ID, PARAMS),
     });
 
-    expect(query?.meta).toEqual({ channels: ['market'], eventCases: ['listingsChanged'] });
+    expect(query?.meta).toEqual({
+      channels: ['market'], eventCases: ['listingsChanged', 'organizationRatingChanged'],
+    });
     expect(result.current.hasNextPage).toBe(true);
     expect(listShowcaseListings).toHaveBeenCalledTimes(1);
     expect(listShowcaseListings.mock.calls[0]?.[0].page?.pageSize).toBe(30);

@@ -81,7 +81,7 @@ describe('projectOrganizationForShowcase', () => {
 
     expect(organization).toBeDefined();
 
-    const projection = projectOrganizationForShowcase(create(OrganizationSchema, organization));
+    const projection = projectOrganizationForShowcase(read, create(OrganizationSchema, organization));
 
     expect(projection.id).toBe(SeedOrganizationId.SUPPLIER_4);
     expect(projection.name).toBe('Серый камень');
@@ -94,14 +94,14 @@ describe('projectOrganizationForShowcase', () => {
     const organization = create(OrganizationSchema, {
       logo: create(OrganizationLogoSchema, { darkUrl: 'dark.svg', lightUrl: 'light.svg' }),
     });
-    const projection = projectOrganizationForShowcase(organization);
+    const projection = projectOrganizationForShowcase(read, organization);
 
     expect(projection.logo).toEqual(organization.logo);
     expect(projection.logo).not.toBe(organization.logo);
   });
 
   it('leaves the logo out when the organization has none', () => {
-    expect(projectOrganizationForShowcase(create(OrganizationSchema)).logo).toBeUndefined();
+    expect(projectOrganizationForShowcase(read, create(OrganizationSchema)).logo).toBeUndefined();
   });
 });
 

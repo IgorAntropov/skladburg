@@ -60,6 +60,7 @@ import {
   createWarehouseRequest,
   TEST_ENGINE_EPOCH,
 } from '../../core/engine/testing/engineHarness';
+import { expectInitialRatingBackfill } from '../../core/engine/testing/ratingBackfillAssertions';
 import { rub } from '../../core/modules/deals/dealRules';
 import { readWarehouseEquipmentRecord } from '../../core/modules/wms/warehouseEquipmentRecords';
 import { createMemoryStorage } from '../../core/ports/index';
@@ -534,7 +535,7 @@ const storePreviousWorld = async (
   const request = factory.open(DATABASE_NAME, databaseVersion);
   request.addEventListener('upgradeneeded', () => {
     for (const [name, records] of Object.entries(snapshot.collections)) {
-      if (skippedStores.includes(name)) {
+      if (name === 'profileRatings' || name === 'ratingChanges' || skippedStores.includes(name)) {
         continue;
       }
       const store = request.result.createObjectStore(name);
@@ -566,7 +567,7 @@ describe('createIndexedDbStorage over a database of the previous version', () =>
     await storePreviousWorld(factory, 29, { ...previous, schemaVersion: 35 }, ['dealReviews']);
     const storage = await openStorage(factory);
     const engine = await createEngine({ ...options, storage });
-    expect(await storage.load()).toEqual(previous);
+    expectInitialRatingBackfill(await storage.load(), previous);
 
     const deal = [...previous.collections.deals.values()].map(TABLE_DEFINITIONS.deals.decode)
       .find(item => item.status === DealStatus.CLOSED && item.customerOrganizationId === SeedOrganizationId.CUSTOMER_1);
@@ -603,7 +604,7 @@ describe('createIndexedDbStorage over a database of the previous version', () =>
     await storePreviousWorld(factory, 28, { ...saved, schemaVersion: 34 }, ['expiryPromotions']);
     const storage = await openStorage(factory);
     const engine = await createEngine({ ...options, storage });
-    expect(await storage.load()).toEqual(saved);
+    expectInitialRatingBackfill(await storage.load(), saved);
 
     const warehouseId = SeedWarehouseId.SUPPLIER_1_WAREHOUSE_2;
     const caller = createEngineCaller(initial).options(SeedUserId.ADMIN_2, SeedOrganizationId.SUPPLIER_1);
@@ -654,7 +655,7 @@ describe('createIndexedDbStorage over a database of the previous version', () =>
     await storePreviousWorld(factory, 27, { ...saved, schemaVersion: 33 }, ['replenishmentAutoApprovals']);
     const storage = await openStorage(factory);
     const restored = await createEngine({ ...options, storage });
-    expect(await storage.load()).toEqual(saved);
+    expectInitialRatingBackfill(await storage.load(), saved);
     const restarted = createEngineTransport(restored, true);
     expect((await createClient(ReplenishmentPolicyService, restarted).getReplenishmentPolicy(pair, caller)).policy?.autoApprovalStatus)
       .toBe(ReplenishmentAutoApprovalStatus.OFF);
@@ -683,7 +684,7 @@ describe('createIndexedDbStorage over a database of the previous version', () =>
 
     const storage = await openStorage(factory);
     const engine = await createEngine({ ...options, storage });
-    expect(await storage.load()).toEqual({ ...previous, schemaVersion: ENGINE_SCHEMA_VERSION });
+    expectInitialRatingBackfill(await storage.load(), { ...previous, schemaVersion: ENGINE_SCHEMA_VERSION });
     const service = createClient(ReplenishmentProposalService, createEngineTransport(engine, true));
     const { proposal } = await service.getReplenishmentProposal(pair, caller);
     const request = { ...pair, calculationToken: proposal?.calculationToken ?? '', expectedTotal: rub(5_796_000n),

@@ -33,6 +33,7 @@ export interface CheckpointOutcomeValue {
 }
 
 export interface IEngineState {
+  beginTransaction: (worldTimeMs: number) => OpenTransactionValue;
   getChannelSeq: (channel: string) => bigint;
   getMeta: () => EngineMetaValue;
   prepareCheckpoint: (worldTimeMs: number, readLiveMeta: () => LiveMetaValue) => CheckpointOutcomeValue;
@@ -60,6 +61,12 @@ export interface TransactionOutcomeValue<TResult> extends CheckpointOutcomeValue
 }
 
 export type VolatileMetaValue = LiveMetaValue & Pick<EngineMetaValue, 'worldTimeMs'>;
+
+interface OpenTransactionValue {
+  finish: <TResult>(result: TResult, readLiveMeta: () => LiveMetaValue) => TransactionOutcomeValue<TResult>;
+  getChangedIds: (tables: readonly TableName[]) => ReadonlyMap<TableName, readonly string[]>;
+  transaction: IStateTransaction;
+}
 
 const createTables = (): TablesValue => {
   const tables: Record<string, unknown> = {};
@@ -124,11 +131,7 @@ export const createEngineState = (initial: EngineSnapshotValue): IEngineState =>
     revision += 1;
   };
 
-  const transact = <TResult>(
-    worldTimeMs: number,
-    work: (transaction: IStateTransaction) => TResult,
-    readLiveMeta: () => LiveMetaValue,
-  ): TransactionOutcomeValue<TResult> => {
+  const beginTransaction = (worldTimeMs: number): OpenTransactionValue => {
     const overlays = createOverlays(tables);
     const pendingSeq = new Map<string, bigint>();
     const baseRevision = revision;
@@ -146,56 +149,68 @@ export const createEngineState = (initial: EngineSnapshotValue): IEngineState =>
       },
       put: (table, record) => {
         const { definition } = tables[table];
+        const id = definition.getId(record);
 
-        if (definition.getId(record) === '') {
+        if (id === '') {
           throw new Error(`Cannot put a ${table} record without an id`);
         }
 
-        overlays[table].entries.set(definition.getId(record), definition.clone(record));
+        overlays[table].entries.set(id, definition.clone(record));
       },
       worldTimeMs,
     };
 
-    const result = work(transaction);
-    const puts: Partial<Record<EngineCollectionName, EngineCollectionValue>> = {};
-    const deletes: Partial<Record<EngineCollectionName, readonly string[]>> = {};
+    const finish = <TResult>(result: TResult, readLiveMeta: () => LiveMetaValue): TransactionOutcomeValue<TResult> => {
+      const puts: Partial<Record<EngineCollectionName, EngineCollectionValue>> = {};
+      const deletes: Partial<Record<EngineCollectionName, readonly string[]>> = {};
 
-    for (const name of ENGINE_COLLECTION_NAMES) {
-      const change = overlays[name].describeChange();
+      for (const name of ENGINE_COLLECTION_NAMES) {
+        const change = overlays[name].describeChange();
 
-      if (change.puts.size > 0) {
-        puts[name] = change.puts;
+        if (change.puts.size > 0) {
+          puts[name] = change.puts;
+        }
+
+        if (change.deletes.length > 0) {
+          deletes[name] = change.deletes;
+        }
       }
 
-      if (change.deletes.length > 0) {
-        deletes[name] = change.deletes;
+      const hasChanges = pendingSeq.size > 0 || Object.keys(puts).length > 0 || Object.keys(deletes).length > 0;
+
+      if (!hasChanges) {
+        return { apply: () => undefined, changeSet: undefined, result };
       }
-    }
 
-    const hasChanges = pendingSeq.size > 0 || Object.keys(puts).length > 0 || Object.keys(deletes).length > 0;
+      const changeSet: EngineChangeSetValue = {
+        deletes,
+        meta: {
+          ...structuredClone(meta),
+          ...structuredClone(readLiveMeta()),
+          channelSeq: { ...meta.channelSeq, ...Object.fromEntries(pendingSeq) },
+          worldTimeMs,
+        },
+        puts,
+      };
 
-    if (!hasChanges) {
-      return { apply: () => undefined, changeSet: undefined, result };
-    }
+      const apply = createApply(baseRevision, changeSet, () => {
+        for (const name of ENGINE_COLLECTION_NAMES) {
+          overlays[name].apply();
+        }
+      });
 
-    const changeSet: EngineChangeSetValue = {
-      deletes,
-      meta: {
-        ...structuredClone(meta),
-        ...structuredClone(readLiveMeta()),
-        channelSeq: { ...meta.channelSeq, ...Object.fromEntries(pendingSeq) },
-        worldTimeMs,
-      },
-      puts,
+      return { apply, changeSet, result };
     };
 
-    const apply = createApply(baseRevision, changeSet, () => {
-      for (const name of ENGINE_COLLECTION_NAMES) {
-        overlays[name].apply();
-      }
-    });
+    const getChangedIds: OpenTransactionValue['getChangedIds'] = tables =>
+      new Map(tables.filter(table => overlays[table].entries.size > 0).map(table => [table, [...overlays[table].entries.keys()]]));
 
-    return { apply, changeSet, result };
+    return { finish, getChangedIds, transaction };
+  };
+
+  const transact: IEngineState['transact'] = (worldTimeMs, work, readLiveMeta) => {
+    const { finish, transaction } = beginTransaction(worldTimeMs);
+    return finish(work(transaction), readLiveMeta);
   };
 
   const prepareCheckpoint = (worldTimeMs: number, readLiveMeta: () => LiveMetaValue): CheckpointOutcomeValue => {
@@ -217,6 +232,7 @@ export const createEngineState = (initial: EngineSnapshotValue): IEngineState =>
   loadSnapshot(initial);
 
   return {
+    beginTransaction,
     getChannelSeq,
     getMeta: () => structuredClone(meta),
     prepareCheckpoint,

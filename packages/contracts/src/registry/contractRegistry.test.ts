@@ -282,6 +282,9 @@ it('preserves every request descriptor and its dependencies while removing respo
     ?.field.find(field => field.name === 'time_zone');
   expect(field?.jsonName).toBe('');
   const restored = createValidationContractRegistry(new Uint8Array(inflateSync(compressedValidation)));
+  expect(restored.getFile('event/v1/event.proto')).toBeUndefined();
+  expect(registry.getFile('event/v1/event.proto')).toBeDefined();
+  expect(restored.getFile('reputation/v1/organization_rating.proto')).toBeDefined();
   expect(restored.getMessage('wms.v1.ListStockBalancesResponse')).toBeUndefined();
   expect(registry.getMessage('wms.v1.ListStockBalancesResponse')).toBeDefined();
   expect(restored.getMessage('wms.v1.ListPickingTasksResponse')).toBeUndefined();

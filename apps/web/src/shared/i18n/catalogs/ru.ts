@@ -172,7 +172,7 @@ export const catalog = {
   'organization.directory.filter.verification': 'Проверка',
   'organization.directory.filters': 'Фильтры',
   'organization.directory.filtersActive': 'Включено фильтров: {count}',
-  'organization.directory.level4Empty': 'Надёжные партнёры появятся, когда в сети закроются первые сделки',
+  'organization.directory.level4Empty': 'По этим фильтрам пока нет надёжных партнёров',
   'organization.directory.loading': 'Загружаем компании…',
   'organization.directory.noCities': 'Площадок на карте нет',
   'organization.directory.noSpheres': 'Сфера не указана',

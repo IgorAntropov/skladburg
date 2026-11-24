@@ -17,6 +17,19 @@ const indexMessage = (
   }
 };
 
+const retainValidationFiles = (image: FileDescriptorSet): void => {
+  const files = new Map(image.file.map(file => [file.name, file]));
+  const needed = new Set(image.file
+    .filter(file => file.messageType.length > 0 || file.enumType.length > 0 || file.extension.length > 0)
+    .map(file => file.name));
+  for (const name of needed) {
+    for (const dependency of files.get(name)?.dependency ?? []) {
+      needed.add(dependency);
+    }
+  }
+  image.file = image.file.filter(file => needed.has(file.name));
+};
+
 export const retainValidationMessages = (image: FileDescriptorSet): void => {
   const owners = new Map<string, DescriptorProto>();
   const needed = new Set<DescriptorProto>();
@@ -65,4 +78,5 @@ export const retainValidationMessages = (image: FileDescriptorSet): void => {
     file.enumType = file.enumType.filter(type => pending.has(`${prefix}.${type.name}`));
     file.messageType = file.messageType.filter(message => needed.has(message));
   }
+  retainValidationFiles(image);
 };

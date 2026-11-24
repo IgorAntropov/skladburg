@@ -162,6 +162,12 @@ import {
   serializeExpiryPromotionRecord,
 } from './expiryPromotionRecord';
 import {
+  parseProfileRatingRecord,
+  parseRatingChangeRecord,
+  type ProfileRatingRecordValue,
+  type RatingChangeRecordValue,
+} from './ratingRecords';
+import {
   parseDemoPersona,
   parseIdempotencyRecord,
   parseNotificationRecord,
@@ -236,6 +242,8 @@ export interface TableIndexesValue {
   priceLists: 'tenantId';
   productLinks: 'customerOrganizationId';
   products: 'tenantId';
+  profileRatings: never;
+  ratingChanges: 'organizationId';
   replenishmentApprovalReceipts: 'pairKey';
   replenishmentAutoApprovals: never;
   replenishmentNotificationEpisodes: never;
@@ -255,7 +263,7 @@ export interface TableIndexesValue {
   supportTickets: 'authorUserId';
   transportOffers: 'transportRequestId';
   transportRequests: 'dealId';
-  trips: 'dealId' | 'driverId' | 'vehicleId';
+  trips: 'carrierOrganizationId' | 'dealId' | 'driverId' | 'vehicleId';
   users: never;
   vehicles: 'tenantId';
   warehouseEquipment: never;
@@ -296,6 +304,8 @@ export interface TableRecordsValue {
   priceLists: PriceList;
   productLinks: ProductLinkRecordValue;
   products: Product;
+  profileRatings: ProfileRatingRecordValue;
+  ratingChanges: RatingChangeRecordValue;
   replenishmentApprovalReceipts: ReplenishmentApprovalReceiptValue;
   replenishmentAutoApprovals: ReplenishmentAutoApprovalValue;
   replenishmentNotificationEpisodes: ReplenishmentNotificationEpisodeValue;
@@ -421,6 +431,11 @@ export const TABLE_DEFINITIONS: TableDefinitionsValue = {
     serializeProductLink),
   indexKeys: { customerOrganizationId: link => link.customerOrganizationId } },
   products: defineMessageTable(ProductSchema, product => product.id, { tenantId: product => product.tenantId }),
+  profileRatings: defineRecordTable(parseProfileRatingRecord, record => ({ ...record })),
+  ratingChanges: {
+    ...defineRecordTable(parseRatingChangeRecord, record => ({ ...record })),
+    indexKeys: { organizationId: record => record.organizationId },
+  },
   replenishmentApprovalReceipts: {
     ...defineRecordTable(parseReplenishmentApprovalReceipt, serializeReplenishmentApprovalReceipt),
     indexKeys: { pairKey: receipt => receipt.pairKey },
@@ -457,6 +472,7 @@ export const TABLE_DEFINITIONS: TableDefinitionsValue = {
   }),
   transportRequests: defineMessageTable(TransportRequestRecordSchema, request => request.id, { dealId: request => request.dealId }),
   trips: defineMessageTable(TripRecordSchema, trip => trip.id, {
+    carrierOrganizationId: trip => trip.transportOrder?.carrierOrganizationId ?? '',
     dealId: trip => trip.dealId,
     driverId: trip => trip.assignment?.driverId ?? '',
     vehicleId: trip => trip.assignment?.vehicleId ?? '',

@@ -5,7 +5,10 @@ import { queryOptions } from '@tanstack/react-query';
 
 import type { ApiClient } from '@/shared/api';
 
-import { getOrganizationScope } from '@/shared/api';
+import {
+  createOrganizationQueryMeta,
+  getOrganizationScope,
+} from '@/shared/api';
 
 import { organizationShowcaseKeys } from './organizationShowcaseKeys';
 
@@ -19,7 +22,7 @@ export const organizationShowcaseQueryOptions = (
   organizationId: string,
 ): UndefinedInitialDataOptions<OrganizationShowcase, Error, OrganizationShowcase, OrganizationShowcaseKeyValue> => queryOptions({
   enabled: actingOrganizationId !== undefined,
-  meta: { channels: [] },
+  meta: createOrganizationQueryMeta(actingOrganizationId, ['organizationRatingChanged']),
   queryFn: async ({ signal }): Promise<OrganizationShowcase> => {
     const { OrganizationShowcaseService } = await import('@skladburg/contracts/organization/v1/showcase');
     const response = await client.service(OrganizationShowcaseService).getOrganizationShowcase({ organizationId }, { signal });

@@ -59,28 +59,25 @@ export const prepareDealDraft = (
   request: DealDraftValue,
   availabilityFor: DealAvailabilityValue | undefined,
 ): Deal => {
-  requireDealPartyProfiles(transaction, runtime.errors, request.supplierOrganizationId, customerOrganizationId);
-  const dealContext = { ...request, customerOrganizationId };
+  const { desiredDate, shipFromCityId, shipToWarehouseId, supplierOrganizationId } = request;
+  requireDealPartyProfiles(transaction, runtime.errors, supplierOrganizationId, customerOrganizationId);
+  const dealContext = { customerOrganizationId, desiredDate, shipFromCityId, shipToWarehouseId, supplierOrganizationId };
   const terms = prepareDraftTerms(runtime, transaction, dealContext, request.lines, [], availabilityFor);
-  const contract = getOrCreateSupplyContract(runtime, transaction, request.supplierOrganizationId, customerOrganizationId);
+  const contract = getOrCreateSupplyContract(runtime, transaction, supplierOrganizationId, customerOrganizationId);
   const number = transaction.list('deals').reduce((max, deal) => Math.max(max, deal.number), 1000) + 1;
   if (number > 2_147_483_647) {
     throw runtime.errors.unavailable();
   }
   const at = timestampFromMs(transaction.worldTimeMs);
   return create(DealSchema, {
+    ...dealContext,
     ...terms,
     contractId: contract.id,
     createdAt: at,
-    customerOrganizationId,
-    desiredDate: request.desiredDate,
     id: request.dealId,
     isUrgent: request.isUrgent,
     number,
-    shipFromCityId: request.shipFromCityId,
-    shipToWarehouseId: request.shipToWarehouseId,
     status: DealStatus.DRAFT,
-    supplierOrganizationId: request.supplierOrganizationId,
     updatedAt: at,
     version: 1,
   });

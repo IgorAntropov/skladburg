@@ -44,6 +44,10 @@ import {
   createFakeRealTime,
 } from '../../core/engine/testing/engineHarness';
 import {
+  expectInitialRatingBackfill,
+  withoutRatingHistory,
+} from '../../core/engine/testing/ratingBackfillAssertions';
+import {
   CARRIER_CALL,
   CUSTOMER_CALL,
   SUPPLIER_6_CALL,
@@ -84,7 +88,9 @@ const createLegacyDatabase = (
   const request = factory.open(DATABASE_NAME, databaseVersion);
 
   request.addEventListener('upgradeneeded', () => {
-    const laterCollections = ['warehouseEquipment', 'warehouseLayoutSessions', 'yardDispatchEntries', 'yardQueuePolicies'];
+    const laterCollections = [
+      'profileRatings', 'ratingChanges', 'warehouseEquipment', 'warehouseLayoutSessions', 'yardDispatchEntries', 'yardQueuePolicies',
+    ];
     if (databaseVersion < 18) {
       laterCollections.push('stockBalances', 'stockBatches', 'stockMovements');
     }
@@ -244,13 +250,13 @@ it('preserves the pre-marketplace database and reloads a selected offer after re
   expect(original.collections.drivers.has(DRIVER_ID)).toBe(true);
   expect(original.collections.documents.size).toBeGreaterThan(0);
   expect(original.collections.payments.size).toBeGreaterThan(0);
-  await createLegacyDatabase(factory, original);
+  await createLegacyDatabase(factory, withoutRatingHistory(original));
 
   const migratedStorage = await createIndexedDbStorage({ databaseName: DATABASE_NAME, factory });
   let selection: Omit<SelectTransportOfferRequest, '$typeName'>;
   try {
     const engine = await createEngine({ epoch: 'migrated-world', realTime, storage: migratedStorage });
-    deepStrictEqual(await migratedStorage.load(), { ...original, schemaVersion: ENGINE_SCHEMA_VERSION });
+    expectInitialRatingBackfill(await migratedStorage.load(), { ...original, schemaVersion: ENGINE_SCHEMA_VERSION });
     selection = await selectCarrier(engine, agreedDeal);
   }
   finally {
@@ -343,7 +349,7 @@ describe('saved world migration with an active trip', () => {
       expect(source.collections.stockMovements.size).toBeGreaterThan(0);
     }
     const expected = { ...source, collections: { ...source.collections, importJobs, warehouseTopologies } };
-    const old = {
+    const old = withoutRatingHistory({
       ...expected,
       collections: {
         ...expected.collections,
@@ -351,9 +357,10 @@ describe('saved world migration with an active trip', () => {
         warehouseTopologies: databaseVersion >= 17 ? warehouseTopologies : new Map(),
       },
       schemaVersion,
-    };
+    });
     await createLegacyDatabase(factory, old, databaseVersion, schemaVersion);
     const storage = await createIndexedDbStorage({ databaseName: DATABASE_NAME, factory });
+    let migrated: EngineSnapshotValue | undefined;
 
     try {
       const loaded = await storage.load();
@@ -372,7 +379,8 @@ describe('saved world migration with an active trip', () => {
       deepStrictEqual(await storage.load(), old);
 
       await createEngine({ epoch: 'migrated', realTime, storage });
-      deepStrictEqual(await storage.load(), expected);
+      migrated = await storage.load();
+      expectInitialRatingBackfill(migrated, expected);
     }
     finally {
       storage.close();
@@ -382,7 +390,7 @@ describe('saved world migration with an active trip', () => {
 
     try {
       await createEngine({ epoch: 'reopened', realTime, storage: reopened });
-      deepStrictEqual(await reopened.load(), expected);
+      deepStrictEqual(await reopened.load(), migrated);
     }
     finally {
       reopened.close();

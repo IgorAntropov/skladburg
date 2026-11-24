@@ -93,7 +93,9 @@ describe('useShowcaseListingQuery', () => {
       queryKey: listingKeys.showcaseItem(TEST_ORGANIZATION_ID, LISTING_ID, WAREHOUSE_ID),
     });
 
-    expect(query?.meta).toEqual({ channels: ['market'], eventCases: ['listingsChanged'] });
+    expect(query?.meta).toEqual({
+      channels: ['market'], eventCases: ['listingsChanged', 'organizationRatingChanged'],
+    });
     expect(getShowcaseListing.mock.calls[0]?.[0].listingId).toBe(LISTING_ID);
     expect(getShowcaseListing.mock.calls[0]?.[0].toWarehouseId).toBe(WAREHOUSE_ID);
     expect(result.current.data?.id).toBe(LISTING_ID);

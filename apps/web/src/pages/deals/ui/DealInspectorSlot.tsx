@@ -3,6 +3,7 @@ import type { ReactElement } from 'react';
 
 import { useEffect } from 'react';
 
+import { DealReviewsSlot } from '@/features/deal-review';
 import { useI18n } from '@/shared/i18n';
 import {
   createCachedModuleLoader,
@@ -45,7 +46,7 @@ export const DealInspectorSlot = (props: DealInspectorSlotProps): ReactElement =
   }, [load]);
 
   if (state.kind === 'loaded') {
-    return <state.module.DealInspector {...props} />;
+    return <state.module.DealInspector {...props} reviews={<DealReviewsSlot dealId={props.deal.id} />} />;
   }
 
   if (state.kind === 'failed') {

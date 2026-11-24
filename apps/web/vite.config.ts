@@ -732,6 +732,14 @@ const ENGINE_WORKER_BUDGET = {
     },
     {
       baseline: 'engine',
+      entries: ['packages/demo-engine/src/core/modules/reputation/reputationService.ts'],
+      forbiddenPackages: XLSX_READER_PACKAGES,
+      isRequired: true,
+      maxGzipKiloBytes: 4,
+      name: 'engine-reputation',
+    },
+    {
+      baseline: 'engine',
       entries: ['packages/demo-engine/src/core/modules/supplier-bots/index.ts'],
       isRequired: true,
       maxGzipKiloBytes: MAX_ENGINE_SUPPLIER_BOTS_GZIP_KILOBYTES,
@@ -883,6 +891,14 @@ const LAZY_ENTRY_BUDGETS = [
     isRequired: true,
     maxGzipKiloBytes: MAX_NETWORK_ORGANIZATION_CARD_GZIP_KILOBYTES,
     name: 'network-organization-card',
+  },
+  {
+    baseline: STARTUP_BASELINE,
+    entries: ['src/features/deal-review/ui/OrganizationReviews.tsx'],
+    forbiddenPackages: CATALOG_FORBIDDEN_PACKAGES,
+    isRequired: true,
+    maxGzipKiloBytes: 7,
+    name: 'organization-reviews',
   },
   {
     baseline: STARTUP_BASELINE,
@@ -1106,6 +1122,22 @@ const LAZY_ENTRY_BUDGETS = [
     isRequired: true,
     maxGzipKiloBytes: MAX_DEAL_INSPECTOR_GZIP_KILOBYTES,
     name: 'deal-inspector',
+  },
+  {
+    baseline: STARTUP_BASELINE,
+    entries: ['src/features/deal-review/ui/DealReviews.tsx'],
+    forbiddenPackages: CATALOG_FORBIDDEN_PACKAGES,
+    isRequired: true,
+    maxGzipKiloBytes: 28,
+    name: 'deal-reviews',
+  },
+  {
+    baseline: STARTUP_BASELINE,
+    entries: ['src/features/deal-review/ui/DealReviewForm.tsx'],
+    forbiddenPackages: ['@react-three/*', 'three', 'maska'],
+    isRequired: true,
+    maxGzipKiloBytes: 49,
+    name: 'deal-review-form',
   },
   {
     baseline: STARTUP_BASELINE,

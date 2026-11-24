@@ -1,8 +1,12 @@
 import type { Deal } from '@skladburg/contracts/deal/v1/deal';
-import type { ReactElement } from 'react';
+import type {
+  ReactElement,
+  ReactNode,
+} from 'react';
 
 import { PermissionCode } from '@skladburg/contracts/access/v1/permission';
 import { DeliveryMethod } from '@skladburg/contracts/catalog/v1/showcase';
+import { DealStatus } from '@skladburg/contracts/deal/v1/deal';
 import {
   useLayoutEffect,
   useRef,
@@ -58,6 +62,7 @@ interface DealInspectorProps extends DealCommandContextValue {
   counterpartyName: string | undefined;
   documentFocusRequest?: number | undefined;
   initialDocumentId?: string | undefined;
+  reviews?: ReactNode;
 }
 
 const DealInspectorBody = ({
@@ -67,6 +72,7 @@ const DealInspectorBody = ({
   initialDocumentId,
   onRefresh,
   onUpdated,
+  reviews,
   t,
 }: DealInspectorBodyProps): ReactElement => {
   const { organizationId } = useActingContext();
@@ -98,6 +104,7 @@ const DealInspectorBody = ({
   const hasActions = editor === undefined && actions.length > 0;
   const hasFolder = deal.deliveryMethod !== DeliveryMethod.UNSPECIFIED;
   const hasTransportRequest = deal.deliveryMethod === DeliveryMethod.EXCHANGE && party !== undefined;
+  const isReviewsShown = deal.status === DealStatus.CLOSED && party !== undefined;
   const ownCompany = session?.organizations.find(organization => organization.id === organizationId)?.name
     ?? t('dealInspector.ownCompany');
   const otherCompany = counterpartyName ?? t('dealInspector.notSpecified');
@@ -235,6 +242,7 @@ const DealInspectorBody = ({
           })}
         </section>
       )}
+      {isReviewsShown && reviews}
       <DealHistory deal={deal} t={t} />
     </div>
   );

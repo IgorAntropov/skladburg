@@ -43,6 +43,7 @@ import { OrganizationRequisitesService } from '@skladburg/contracts/organization
 import { OrganizationShowcaseService } from '@skladburg/contracts/organization/v1/showcase';
 import { PaymentService } from '@skladburg/contracts/payment/v1/payment';
 import { getContractRegistry } from '@skladburg/contracts/registry';
+import { ReputationService } from '@skladburg/contracts/reputation/v1/reputation';
 import { ACTING_ORGANIZATION_HEADER } from '@skladburg/contracts/runtime';
 import { SupportAccessService } from '@skladburg/contracts/support/v1/support_access';
 import { SupportTicketService } from '@skladburg/contracts/support/v1/support_ticket';
@@ -91,6 +92,7 @@ import {
   createSupportAccessService,
   createSupportTicketService,
 } from '../platform/index';
+import { createReputationService } from '../reputation/reputationService';
 import { createWarehouseExpiryPromotionService } from '../wms/expiryPromotionService';
 import { createReplenishmentPolicyService } from '../wms/replenishmentPolicyService';
 import { createReplenishmentProposalService } from '../wms/replenishmentProposalService';
@@ -182,6 +184,7 @@ export const createModuleHarness = (): ModuleHarnessValue => {
   const testRuntime = createTestRuntime();
   const transport = createRouterTransport(({ service }) => {
     service(AccessService, createAccessService(testRuntime.runtime));
+    service(ReputationService, createReputationService(testRuntime.runtime));
     service(CatalogService, createCatalogService(testRuntime.runtime));
     service(ShowcaseService, createCatalogShowcaseService(testRuntime.runtime));
     service(DealService, createDealService(testRuntime.runtime));

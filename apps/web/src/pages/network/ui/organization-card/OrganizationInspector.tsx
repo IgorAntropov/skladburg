@@ -16,6 +16,7 @@ import type {
   NetworkMapSiteValue,
 } from '@/entities/network';
 
+import { loadOrganizationReviews } from '@/features/deal-review';
 import {
   loadRequisitesPanel,
   useRequisitesView,
@@ -24,7 +25,10 @@ import { useActingContext } from '@/shared/api';
 import { useI18n } from '@/shared/i18n';
 import { cn } from '@/shared/lib/cn';
 import { AddressLink } from '@/shared/routing';
-import { WidgetStates } from '@/shared/ui';
+import {
+  Skeleton,
+  WidgetStates,
+} from '@/shared/ui';
 
 import type { OrganizationCardValue } from '../../lib/organizationCardTypes';
 
@@ -163,6 +167,13 @@ const OrganizationCardBody = ({
             )
           : <p className="text-base text-on-panel-muted">{t('organization.directory.noCities')}</p>}
       </section>
+      <NetworkChunkSlot
+        loader={loadOrganizationReviews}
+        loadingLabel={t('routing.section.loading')}
+        skeleton={<Skeleton className="h-16" />}
+      >
+        {({ OrganizationReviews }) => <OrganizationReviews organizationId={card.id} />}
+      </NetworkChunkSlot>
       {isOwn && <OrganizationRequisites ref={requisitesButtonRef} />}
     </div>
   );

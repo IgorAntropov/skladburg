@@ -395,6 +395,8 @@ export const createEngineWithTasks = async (
 
   const logisticsHandler = deferEngineHandler(async () =>
     (await import('../modules/logistics/index')).createLogisticsHandler(runtime, supportAudit));
+  const reputationHandler = deferEngineHandler(async () =>
+    (await import('../modules/reputation/reputationService')).createReputationHandler(runtime, supportAudit));
   const replenishmentPolicyHandler = deferEngineHandler(async () =>
     (await import('../modules/wms/replenishmentPolicyService')).createReplenishmentPolicyHandler(runtime, supportAudit));
   const replenishmentProposalHandler = deferEngineHandler(async () =>
@@ -429,6 +431,10 @@ export const createEngineWithTasks = async (
     (await import('../modules/wms/yardQueuePolicyService')).createYardQueuePolicyHandler(runtime, supportAudit));
   const handle: IDemoEngine['handle'] = (request, tabId) => queue.enqueue(() => {
     const { pathname } = new URL(request.url);
+
+    if (pathname.startsWith('/reputation.v1.ReputationService/')) {
+      return reputationHandler(request);
+    }
 
     if (pathname.startsWith('/wms.v1.ReplenishmentPolicyService/')) {
       return replenishmentPolicyHandler(request);

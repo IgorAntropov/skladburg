@@ -2266,6 +2266,18 @@ describe('eslint.config.ts with the local rules', () => {
       expect(await readLazyMessages(toDynamicImport('./WarehouseReceiveForm'), file)).toEqual([]);
     });
 
+    it.each([
+      ['DealReviewsSlot.tsx', './DealReviews'],
+      ['loadOrganizationReviews.ts', './OrganizationReviews'],
+      ['DealReviews.tsx', './DealReviewForm'],
+      ['DealReviews.tsx', '../api/form/usePublishDealReview'],
+    ])('keeps the review import %s → %s behind its lazy boundary', async (file, specifier) => {
+      const path = fileURLToPath(new URL(`../../apps/web/src/features/deal-review/ui/${file}`, import.meta.url));
+      expect(await readLazyMessages(toValueImport(specifier), path)).toEqual([expect.stringContaining('review')]);
+      expect(await readLazyMessages(toTypeImport(specifier), path)).toEqual([]);
+      expect(await readLazyMessages(toDynamicImport(specifier), path)).toEqual([]);
+    });
+
     describe('the lazy chunk of create-warehouse', () => {
       it.each([
         ['the form view from the button', './form/CreateWarehouseFormBody', createWarehouseButtonFilePath],

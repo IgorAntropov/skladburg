@@ -77,6 +77,7 @@ type SeedTableRecordsValue = { [TName in TableName]: TableRecordsValue[TName][] 
 
 type UnseededTableName
   = | 'dealReminderMarks'
+    | 'dealReviews'
     | 'deals'
     | 'documentNumbers'
     | 'documents'

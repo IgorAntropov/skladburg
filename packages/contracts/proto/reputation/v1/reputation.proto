@@ -1,0 +1,111 @@
+syntax = "proto3";
+
+package reputation.v1;
+
+import "buf/validate/validate.proto";
+import "common/v1/method_options.proto";
+import "common/v1/page.proto";
+import "organization/v1/organization.proto";
+
+message SupplierReviewRatings {
+  int32 quality = 1 [(buf.validate.field).int32 = {
+    gte: 1
+    lte: 5
+  }];
+  int32 timeliness = 2 [(buf.validate.field).int32 = {
+    gte: 1
+    lte: 5
+  }];
+  int32 documents = 3 [(buf.validate.field).int32 = {
+    gte: 1
+    lte: 5
+  }];
+}
+
+message CarrierReviewRatings {
+  int32 cargo_safety = 1 [(buf.validate.field).int32 = {
+    gte: 1
+    lte: 5
+  }];
+  int32 punctuality = 2 [(buf.validate.field).int32 = {
+    gte: 1
+    lte: 5
+  }];
+}
+
+message CustomerReviewRatings {
+  int32 acceptance_speed = 1 [(buf.validate.field).int32 = {
+    gte: 1
+    lte: 5
+  }];
+  int32 payment_speed = 2 [(buf.validate.field).int32 = {
+    gte: 1
+    lte: 5
+  }];
+}
+
+message ReviewRatings {
+  oneof value {
+    option (buf.validate.oneof).required = true;
+
+    SupplierReviewRatings supplier = 1;
+    CarrierReviewRatings carrier = 2;
+    CustomerReviewRatings customer = 3;
+  }
+}
+
+message DealReviewCounterparty {
+  string organization_id = 1;
+  string organization_name = 2;
+  organization.v1.ProfileKind role = 3;
+  ReviewRatings submitted_ratings = 4;
+}
+
+message PublishedOrganizationReview {
+  string id = 1;
+  organization.v1.ProfileKind role = 2;
+  ReviewRatings ratings = 3;
+}
+
+message GetDealReviewContextRequest {
+  string deal_id = 1 [(buf.validate.field).string.uuid = true];
+}
+
+message GetDealReviewContextResponse {
+  repeated DealReviewCounterparty counterparties = 1;
+}
+
+message CreateDealReviewRequest {
+  string deal_id = 1 [(buf.validate.field).string.uuid = true];
+  string target_organization_id = 2 [(buf.validate.field).string.uuid = true];
+  ReviewRatings ratings = 3 [(buf.validate.field).required = true];
+  string idempotency_key = 4 [(buf.validate.field).string.uuid = true];
+}
+
+message CreateDealReviewResponse {
+  DealReviewCounterparty counterparty = 1;
+}
+
+message ListOrganizationReviewsRequest {
+  string organization_id = 1 [(buf.validate.field).string.uuid = true];
+  common.v1.PageRequest page = 2;
+}
+
+message ListOrganizationReviewsResponse {
+  repeated PublishedOrganizationReview reviews = 1;
+  common.v1.PageResponse page = 2;
+}
+
+service ReputationService {
+  rpc GetDealReviewContext(GetDealReviewContextRequest) returns (GetDealReviewContextResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (common.v1.access).member = {};
+  }
+  rpc CreateDealReview(CreateDealReviewRequest) returns (CreateDealReviewResponse) {
+    option (common.v1.access).permission.name = "review_create";
+  }
+  rpc ListOrganizationReviews(ListOrganizationReviewsRequest) returns (ListOrganizationReviewsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (common.v1.access).permission.name = "network_view";
+  }
+}

@@ -73,62 +73,14 @@ const createTables = (): TablesValue => {
   return tables as TablesValue;
 };
 
-const createOverlays = (tables: TablesValue): OverlaysValue => ({
-  carrierLanes: tables.carrierLanes.createOverlay(),
-  cities: tables.cities.createOverlay(),
-  dealReminderMarks: tables.dealReminderMarks.createOverlay(),
-  deals: tables.deals.createOverlay(),
-  documentNumbers: tables.documentNumbers.createOverlay(),
-  documents: tables.documents.createOverlay(),
-  drivers: tables.drivers.createOverlay(),
-  expiryPromotions: tables.expiryPromotions.createOverlay(),
-  idempotency: tables.idempotency.createOverlay(),
-  importJobs: tables.importJobs.createOverlay(),
-  listingPrices: tables.listingPrices.createOverlay(),
-  listings: tables.listings.createOverlay(),
-  mapNodes: tables.mapNodes.createOverlay(),
-  memberships: tables.memberships.createOverlay(),
-  notifications: tables.notifications.createOverlay(),
-  organizationRequisites: tables.organizationRequisites.createOverlay(),
-  organizations: tables.organizations.createOverlay(),
-  organizationSettings: tables.organizationSettings.createOverlay(),
-  payments: tables.payments.createOverlay(),
-  personas: tables.personas.createOverlay(),
-  priceLists: tables.priceLists.createOverlay(),
-  productLinks: tables.productLinks.createOverlay(),
-  products: tables.products.createOverlay(),
-  replenishmentApprovalReceipts: tables.replenishmentApprovalReceipts.createOverlay(),
-  replenishmentAutoApprovals: tables.replenishmentAutoApprovals.createOverlay(),
-  replenishmentNotificationEpisodes: tables.replenishmentNotificationEpisodes.createOverlay(),
-  replenishmentPolicies: tables.replenishmentPolicies.createOverlay(),
-  roles: tables.roles.createOverlay(),
-  routeLegs: tables.routeLegs.createOverlay(),
-  salesTerms: tables.salesTerms.createOverlay(),
-  spheres: tables.spheres.createOverlay(),
-  stockBalances: tables.stockBalances.createOverlay(),
-  stockBatches: tables.stockBatches.createOverlay(),
-  stockMovements: tables.stockMovements.createOverlay(),
-  supplyContracts: tables.supplyContracts.createOverlay(),
-  supportAccessSessions: tables.supportAccessSessions.createOverlay(),
-  supportAuditEntries: tables.supportAuditEntries.createOverlay(),
-  supportBotQueue: tables.supportBotQueue.createOverlay(),
-  supportTicketMessages: tables.supportTicketMessages.createOverlay(),
-  supportTickets: tables.supportTickets.createOverlay(),
-  transportOffers: tables.transportOffers.createOverlay(),
-  transportRequests: tables.transportRequests.createOverlay(),
-  trips: tables.trips.createOverlay(),
-  users: tables.users.createOverlay(),
-  vehicles: tables.vehicles.createOverlay(),
-  warehouseEquipment: tables.warehouseEquipment.createOverlay(),
-  warehouseInbound: tables.warehouseInbound.createOverlay(),
-  warehouseLayoutSessions: tables.warehouseLayoutSessions.createOverlay(),
-  warehouseOutbound: tables.warehouseOutbound.createOverlay(),
-  warehouses: tables.warehouses.createOverlay(),
-  warehouseSensorAlerts: tables.warehouseSensorAlerts.createOverlay(),
-  warehouseTopologies: tables.warehouseTopologies.createOverlay(),
-  yardDispatchEntries: tables.yardDispatchEntries.createOverlay(),
-  yardQueuePolicies: tables.yardQueuePolicies.createOverlay(),
-});
+const createOverlays = (tables: TablesValue): OverlaysValue => {
+  const overlays: Record<string, unknown> = {};
+  for (const name of ENGINE_COLLECTION_NAMES) {
+    overlays[name] = tables[name].createOverlay();
+  }
+
+  return overlays as OverlaysValue;
+};
 
 export const createEngineState = (initial: EngineSnapshotValue): IEngineState => {
   const tables = createTables();

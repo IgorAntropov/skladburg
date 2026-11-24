@@ -17,6 +17,7 @@ import { OrganizationService } from '@skladburg/contracts/organization/v1/organi
 import { OrganizationRequisitesService } from '@skladburg/contracts/organization/v1/requisites';
 import { OrganizationShowcaseService } from '@skladburg/contracts/organization/v1/showcase';
 import { PaymentService } from '@skladburg/contracts/payment/v1/payment';
+import { ReputationService } from '@skladburg/contracts/reputation/v1/reputation';
 import { SupportAccessService } from '@skladburg/contracts/support/v1/support_access';
 import { SupportTicketService } from '@skladburg/contracts/support/v1/support_ticket';
 import { WarehouseExpiryPromotionService } from '@skladburg/contracts/wms/v1/expiry_promotion';
@@ -53,6 +54,7 @@ export const ENGINE_SERVICES: readonly DescService[] = [
   PaymentService,
   ReplenishmentPolicyService,
   ReplenishmentProposalService,
+  ReputationService,
   SupportAccessService,
   SupportTicketService,
   TripDocumentsService,

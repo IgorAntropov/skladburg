@@ -152,6 +152,11 @@ import {
   serializeImportRecord,
 } from '../modules/import/importRecords';
 import {
+  dealReviewPairKey,
+  type DealReviewRecordValue,
+  parseDealReviewRecord,
+} from './dealReviewRecord';
+import {
   expiryPromotionBatchKey,
   parseExpiryPromotionRecord,
   serializeExpiryPromotionRecord,
@@ -210,6 +215,7 @@ export interface TableIndexesValue {
   carrierLanes: 'tenantId';
   cities: never;
   dealReminderMarks: never;
+  dealReviews: 'pair' | 'targetOrganizationId';
   deals: 'customerOrganizationId' | 'supplierOrganizationId';
   documentNumbers: never;
   documents: 'dealId';
@@ -269,6 +275,7 @@ export interface TableRecordsValue {
   carrierLanes: CarrierLane;
   cities: City;
   dealReminderMarks: DealReminderMarkValue;
+  dealReviews: DealReviewRecordValue;
   deals: Deal;
   documentNumbers: DocumentNumberSequence;
   documents: Document;
@@ -370,6 +377,13 @@ export const TABLE_DEFINITIONS: TableDefinitionsValue = {
   carrierLanes: defineMessageTable(CarrierLaneSchema, lane => lane.id, { tenantId: lane => lane.tenantId }),
   cities: defineMessageTable(CitySchema, city => city.id, {}),
   dealReminderMarks: defineRecordTable(parseDealReminderMark, serializeDealReminderMark),
+  dealReviews: {
+    ...defineRecordTable(parseDealReviewRecord, record => ({ ...record })),
+    indexKeys: {
+      pair: record => dealReviewPairKey(record.dealId, record.authorOrganizationId, record.targetOrganizationId),
+      targetOrganizationId: record => record.targetOrganizationId,
+    },
+  },
   deals: defineMessageTable(DealSchema,
     deal => deal.id,
     { customerOrganizationId: deal => deal.customerOrganizationId,

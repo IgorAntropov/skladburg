@@ -21,6 +21,7 @@ import {
 
 import { useCan } from '@/entities/session';
 import { useTrip } from '@/entities/transport';
+import { DealReviewsSlot } from '@/features/deal-review';
 import {
   isReadAccessDenied,
   useActingContext,
@@ -182,6 +183,7 @@ const TripContent = ({ formatTime, readCity, t, trip }: TripContentProps): React
   const statusRef = useRef<HTMLDivElement>(null);
   const { transportOrder } = trip;
   const isCarrier = organizationId !== undefined && transportOrder?.carrierOrganizationId === organizationId;
+  const isReviewsShown = isCarrier && trip.status === TripStatus.CLOSED && trip.dealId.length > 0;
 
   const handleStatusFocus = useCallback((): void => {
     statusRef.current?.focus();
@@ -206,6 +208,7 @@ const TripContent = ({ formatTime, readCity, t, trip }: TripContentProps): React
       <TemperatureDetails formatTime={formatTime} reading={trip.bodyTemperature} t={t} />
       {transportOrder?.cargo !== undefined && <TransportCargoDetails cargo={transportOrder.cargo} t={t} />}
       {trip.carrierPayment !== undefined && <PaymentDetails formatTime={formatTime} payment={trip.carrierPayment} t={t} />}
+      {isReviewsShown && <DealReviewsSlot dealId={trip.dealId} />}
     </div>
   );
 };

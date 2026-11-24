@@ -4,7 +4,10 @@ import { TripStatus } from '@skladburg/contracts/logistics/v1/trip_records';
 import { SafeDealPaymentStatus } from '@skladburg/contracts/payment/v1/payment';
 
 import { expectNoAxeViolations } from './fixtures/axe.ts';
-import { PERSONAS } from './fixtures/demoData.ts';
+import {
+  DIRECTORY_ORGANIZATIONS,
+  PERSONAS,
+} from './fixtures/demoData.ts';
 import { createStoreGraphicsPreferenceIfAbsentScript } from './fixtures/graphicsPreference.ts';
 import { toSectionHash } from './fixtures/routes.ts';
 import {
@@ -86,6 +89,19 @@ for (const { kind, shipperSide, title } of CARGO_SCENARIOS) {
     await customerFolder.expectPayment(SafeDealPaymentStatus.CLOSED);
     await carrierTransport.expectTripStatus(TripStatus.CLOSED);
     await carrierTransport.expectCarrierPayout();
+    if (shipperSide === 'customer') {
+      const reviews = carrierPage.getByTestId('deal-reviews');
+      const { customer1, supplier1 } = DIRECTORY_ORGANIZATIONS;
+      await expect(reviews.getByTestId(`deal-review-open-${supplier1.id}`)).toBeEnabled();
+      await reviews.getByTestId(`deal-review-open-${customer1.id}`).click();
+      const form = carrierPage.getByTestId('deal-review-form');
+      await form.getByTestId('deal-review-rating-acceptanceSpeed').locator('select').selectOption('4');
+      await form.getByTestId('deal-review-rating-paymentSpeed').locator('select').selectOption('5');
+      await form.getByTestId('deal-review-publish').click();
+      const review = reviews.getByTestId(`deal-review-submitted-${customer1.id}`);
+      await expect(review.getByTestId('review-score-acceptanceSpeed')).toHaveAttribute('data-value', '4');
+      await expect(review.getByTestId('review-score-paymentSpeed')).toHaveAttribute('data-value', '5');
+    }
 
     await networkTrips.openFromApp();
     await networkTrips.expectNoTrips();

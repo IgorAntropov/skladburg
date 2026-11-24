@@ -23,6 +23,7 @@ const PRE_REPLENISHMENT_POLICY_SCHEMA_VERSION = 31;
 const PRE_REPLENISHMENT_APPROVAL_SCHEMA_VERSION = 32;
 const PRE_REPLENISHMENT_AUTO_APPROVAL_SCHEMA_VERSION = 33;
 const PRE_EXPIRY_PROMOTION_SCHEMA_VERSION = 34;
+const PRE_DEAL_REVIEW_SCHEMA_VERSION = 35;
 
 const addStockCollections = (snapshot: EngineSnapshotValue): EngineSnapshotValue => ({
   ...snapshot,
@@ -118,7 +119,11 @@ export const migrateStoredSnapshot = async (
   stored: EngineSnapshotValue,
   scenario: DemoScenarioValue | undefined,
 ): Promise<EngineSnapshotValue> => {
-  const withPromotions = { ...stored, collections: { ...stored.collections, expiryPromotions: new Map() } };
+  const withReviews = { ...stored, collections: { ...stored.collections, dealReviews: new Map() } };
+  if (stored.schemaVersion === PRE_DEAL_REVIEW_SCHEMA_VERSION) {
+    return { ...withReviews, schemaVersion: ENGINE_SCHEMA_VERSION };
+  }
+  const withPromotions = { ...withReviews, collections: { ...withReviews.collections, expiryPromotions: new Map() } };
   if (stored.schemaVersion === PRE_EXPIRY_PROMOTION_SCHEMA_VERSION) {
     return { ...withPromotions, schemaVersion: ENGINE_SCHEMA_VERSION };
   }

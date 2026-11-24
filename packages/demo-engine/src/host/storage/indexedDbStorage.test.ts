@@ -8,6 +8,8 @@ import { timestampFromMs } from '@bufbuild/protobuf/wkt';
 import { createClient } from '@connectrpc/connect';
 import { ProductSchema } from '@skladburg/contracts/catalog/v1/catalog';
 import { WarehouseSensorAlertSchema } from '@skladburg/contracts/common/v1/warehouse_sensor_alert';
+import { DealStatus } from '@skladburg/contracts/deal/v1/deal';
+import { ReputationService } from '@skladburg/contracts/reputation/v1/reputation';
 import {
   ExpiryPromotionDecision,
   WarehouseExpiryPromotionService,
@@ -552,6 +554,43 @@ const storePreviousWorld = async (
 };
 
 describe('createIndexedDbStorage over a database of the previous version', () => {
+  it('migrates v29 to review storage and restores a published review after closing the database', async () => {
+    const factory = new IDBFactory();
+    const options = { epoch: TEST_ENGINE_EPOCH, isDemoWarehouseEnabled: true, realTime: createFakeRealTime() };
+    const memory = createMemoryStorage();
+    const source = await createEngine({ ...options, storage: memory });
+    const previous = await memory.load();
+    if (previous === undefined) {
+      throw new Error('Missing previous world');
+    }
+    await storePreviousWorld(factory, 29, { ...previous, schemaVersion: 35 }, ['dealReviews']);
+    const storage = await openStorage(factory);
+    const engine = await createEngine({ ...options, storage });
+    expect(await storage.load()).toEqual(previous);
+
+    const deal = [...previous.collections.deals.values()].map(TABLE_DEFINITIONS.deals.decode)
+      .find(item => item.status === DealStatus.CLOSED && item.customerOrganizationId === SeedOrganizationId.CUSTOMER_1);
+    if (deal === undefined) {
+      throw new Error('Missing closed demo deal');
+    }
+    const caller = createEngineCaller(source).options(SeedUserId.ADMIN_1, SeedOrganizationId.CUSTOMER_1);
+    const reviews = createClient(ReputationService, createEngineTransport(engine, true));
+    const ratings = { value: { case: 'supplier', value: { documents: 4, quality: 5, timeliness: 3 } } } as const;
+    const result = await reviews.createDealReview({
+      dealId: deal.id, idempotencyKey: WAREHOUSE_KEY, ratings, targetOrganizationId: deal.supplierOrganizationId,
+    }, caller);
+    storage.close();
+
+    const reopened = await openStorage(factory);
+    const restarted = await createEngine({ ...options, storage: reopened });
+    const restored = createClient(ReputationService, createEngineTransport(restarted, true));
+    const { counterparties } = await restored.getDealReviewContext({ dealId: deal.id }, caller);
+    expect(counterparties).toContainEqual(result.counterparty);
+    expect((await restored.listOrganizationReviews({ organizationId: deal.supplierOrganizationId }, caller)).reviews)
+      .toMatchObject([{ ratings }]);
+    reopened.close();
+  });
+
   it('adds expiry promotions to v28 and restores the supplier decision after restarting', async () => {
     const factory = new IDBFactory();
     const options = { epoch: TEST_ENGINE_EPOCH, isDemoWarehouseEnabled: true, realTime: createFakeRealTime() };

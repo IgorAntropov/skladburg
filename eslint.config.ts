@@ -158,6 +158,10 @@ const lazyDealFormFiles: string[] = [
   'apps/web/src/pages/deals/api/commands/**/*.{ts,tsx}',
   'apps/web/src/pages/deals/ui/inspector/**/*.{ts,tsx}',
 ];
+const lazyDealReviewFormFiles = [
+  'apps/web/src/features/deal-review/api/form/usePublishDealReview.ts',
+  'apps/web/src/features/deal-review/ui/DealReviewForm.tsx',
+];
 const transportFormHookFiles: string[] = ['apps/web/src/pages/transport-workspace/api/useTransportWorkspaceForms.ts'];
 const transportMoneyFiles: string[] = [
   ...transportFormHookFiles,
@@ -563,6 +567,16 @@ const sceneCameraControlsChunkLazyRestriction: LazyModuleRestrictionValue = {
 const garageEditorLazyRestriction: LazyModuleRestrictionValue = {
   moduleLabel: 'the garage editor chunk',
   regex: '(^|/)(api/commands/|GarageEditorSlot|records/|vehicle/VehicleEditor)',
+};
+
+const reviewSectionsLazyRestriction: LazyModuleRestrictionValue = {
+  moduleLabel: 'the deal and organization review sections',
+  regex: '(^|/)(DealReviews|OrganizationReviews)(\\.[^/]+)?$',
+};
+
+const dealReviewFormLazyRestriction: LazyModuleRestrictionValue = {
+  moduleLabel: 'the deal review form chunk',
+  regex: '(^|/)(DealReviewForm|usePublishDealReview)(\\.[^/]+)?$',
 };
 
 const networkInspectorChunkLazyRestriction: LazyModuleRestrictionValue = {
@@ -1240,6 +1254,7 @@ export default defineConfig(
   {
     files: [
       ...lazyDealFormFiles,
+      ...lazyDealReviewFormFiles,
       ...transportFormHookFiles,
       ...lazyWarehouseReceiveFormFiles,
       ...lazyWarehouseInitializeFormFiles,
@@ -1625,6 +1640,11 @@ export default defineConfig(
     files: ['apps/web/src/pages/deals/**/*.{ts,tsx}'],
     ignores: [...webTestFiles, ...sceneSegmentFiles],
     rules: createLazyModuleRules([dealInspectorLazyRestriction, counterFormLazyRestriction], catalogChunkImportRestrictions),
+  },
+  {
+    files: ['apps/web/src/features/deal-review/**/*.{ts,tsx}'],
+    ignores: [...webTestFiles, ...lazyDealReviewFormFiles],
+    rules: createLazyModuleRules([reviewSectionsLazyRestriction, dealReviewFormLazyRestriction], sourceBoundaryImportRestrictions),
   },
   {
     files: lazySceneViewportFiles,

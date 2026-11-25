@@ -5,12 +5,20 @@ import type {
 
 import { create } from '@bufbuild/protobuf';
 import {
+  Code,
+  ConnectError,
+} from '@connectrpc/connect';
+import {
   type ListShowcaseListingsRequest,
   type ListShowcaseListingsResponse,
   ListShowcaseListingsResponseSchema,
   ShowcaseListingSchema,
   ShowcaseService,
 } from '@skladburg/contracts/catalog/v1/showcase';
+import {
+  ErrorCode,
+  ErrorDetailSchema,
+} from '@skladburg/contracts/common/v1/error';
 import {
   QueryClient,
   QueryClientProvider,
@@ -125,5 +133,43 @@ describe('useShowcaseListingsQuery', () => {
 
     expect(result.current.data?.pages.flatMap(page => page.items.map(item => item.id))).toEqual(['listing-1', 'listing-2', 'listing-3']);
     expect(listShowcaseListings).toHaveBeenCalledTimes(2);
+  });
+
+  it('restarts an expired ranked continuation from the first page without appending it', async () => {
+    let firstPageReads = 0;
+    const params = { ...PARAMS, rankByRating: true };
+    const listShowcaseListings = vi.fn((request: ListShowcaseListingsRequest): ListShowcaseListingsResponse => {
+      if (request.page?.pageToken === 'old-order') {
+        const detail = create(ErrorDetailSchema, {
+          code: ErrorCode.VALIDATION_FAILED,
+          params: { case: 'validationFailed', value: { violations: [{ fieldPath: 'page.page_token', ruleId: 'page_token.invalid' }] } },
+        });
+        throw new ConnectError('Expired page token', Code.InvalidArgument, undefined, [{ desc: ErrorDetailSchema, value: detail }]);
+      }
+      firstPageReads += 1;
+      return firstPageReads === 1 ? createListingsResponse(['old-first'], 'old-order') : createListingsResponse(['new-first'], '');
+    });
+    const runtime = createTestRuntime({ routes: router => router.service(ShowcaseService, { listShowcaseListings }) });
+    const queryClient = createQueryClient({ networkMode: 'always' });
+    const Wrapper = ({ children }: { children: ReactNode }): ReactElement => (
+      <ApiRuntimeProvider runtime={runtime}>
+        <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+      </ApiRuntimeProvider>
+    );
+    const { result } = renderHook(() => useShowcaseListingsQuery(params), { wrapper: Wrapper });
+    await waitFor(() => {
+      expect(result.current.hasNextPage).toBe(true);
+    });
+
+    await act(async () => {
+      await result.current.fetchNextPage();
+    });
+
+    expect(listShowcaseListings.mock.calls.map(([request]) => [request.rankByRating, request.page?.pageToken]))
+      .toEqual([[true, ''], [true, 'old-order'], [true, '']]);
+    await waitFor(() => {
+      expect(result.current.data?.pages.flatMap(page => page.items.map(item => item.id))).toEqual(['new-first']);
+      expect(result.current.error).toBeNull();
+    });
   });
 });

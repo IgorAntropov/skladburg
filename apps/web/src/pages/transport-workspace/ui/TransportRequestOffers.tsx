@@ -3,6 +3,7 @@ import type { TransportOffer } from '@skladburg/contracts/logistics/v1/logistics
 import type { ReactElement } from 'react';
 
 import { ErrorCode } from '@skladburg/contracts/common/v1/error';
+import { TransportRecommendationReason } from '@skladburg/contracts/logistics/v1/logistics_records';
 import {
   Check,
   Minus,
@@ -32,22 +33,38 @@ import {
   transportMethods,
   useSelectTransportOffer,
 } from '../api/useTransportWorkspaceCommands';
+import {
+  offerRankingMessages,
+  type OfferRankingTranslate,
+} from '../i18n/offerRankingRu';
 import { TransportData } from './TransportData';
 
-interface OfferCandidateProps extends TransportRequestOffersProps {
-  amount: Money;
-  isCompatible: boolean;
-  number: number;
-  offer: TransportOffer;
-}
-
-interface TransportRequestOffersProps {
+export interface TransportRequestOffersProps {
   onRefresh: () => Promise<void>;
   onStatusFocus: () => void;
   requestId: string;
   t: TransportTranslate;
   version: number;
 }
+
+interface OfferCandidateProps extends TransportRequestOffersProps {
+  amount: Money;
+  isCompatible: boolean;
+  number: number;
+  offer: TransportOffer;
+  ratingBasisPoints: number | undefined;
+  recommendationReason: TransportRecommendationReason | undefined;
+}
+
+type RecommendationLabelValue = Exclude<Parameters<OfferRankingTranslate>[0], 'transportRanking.score'>;
+
+const RECOMMENDATION_LABELS = new Map<TransportRecommendationReason, RecommendationLabelValue>([
+  [TransportRecommendationReason.EQUAL_TERMS, 'transportRanking.equalTerms'],
+  [TransportRecommendationReason.LAST_SUCCESSFUL_TRIP, 'transportRanking.lastTrip'],
+  [TransportRecommendationReason.LOWEST_PRICE, 'transportRanking.lowestPrice'],
+  [TransportRecommendationReason.ONLY_COMPATIBLE_OFFER, 'transportRanking.onlyCompatible'],
+  [TransportRecommendationReason.RATING, 'transportRanking.rating'],
+]);
 
 const OfferCandidate = ({
   amount,
@@ -56,11 +73,14 @@ const OfferCandidate = ({
   offer,
   onRefresh,
   onStatusFocus,
+  ratingBasisPoints,
+  recommendationReason,
   requestId,
   t,
   version,
 }: OfferCandidateProps): ReactElement => {
-  const { locale } = useI18n();
+  const { createSectionTranslator, formatNumber, locale } = useI18n();
+  const rankingText = createSectionTranslator(offerRankingMessages);
   const announce = useAnnounce();
   const { access, limit } = useOrganizationApprovalAccess(
     transportMethods.selectTransportOffer,
@@ -91,6 +111,8 @@ const OfferCandidate = ({
   const isReviewNeeded = reviewedVersion !== version;
   const isUnavailable = !isCompatible || limit !== undefined;
   const displayAmount = formatMoney(locale, amount);
+  const rating = ratingBasisPoints === undefined ? undefined : formatNumber(ratingBasisPoints / 100, { maximumFractionDigits: 2 });
+  const recommendation = RECOMMENDATION_LABELS.get(recommendationReason ?? TransportRecommendationReason.UNSPECIFIED);
   const StatusIcon = isCompatible ? Check : Minus;
 
   const handleOpen = (): void => {
@@ -122,10 +144,16 @@ const OfferCandidate = ({
         <p className="font-semibold">{t('transport.offers.candidate', { number })}</p>
         <p className="font-semibold tabular-nums">{displayAmount}</p>
       </div>
-      <p className="inline-flex items-center gap-1.5 text-sm text-on-panel-muted">
-        <StatusIcon aria-hidden className="size-4 shrink-0" />
-        {t(isCompatible ? 'transport.offers.compatible' : 'transport.offers.incompatible')}
-      </p>
+      <div className="flex flex-wrap gap-x-3 gap-y-1 text-sm text-on-panel-muted">
+        <p className="inline-flex items-center gap-1.5">
+          <StatusIcon aria-hidden className="size-4 shrink-0" />
+          {t(isCompatible ? 'transport.offers.compatible' : 'transport.offers.incompatible')}
+        </p>
+        {rating !== undefined && <p>{rankingText('transportRanking.score', { score: rating })}</p>}
+      </div>
+      {recommendation !== undefined && (
+        <p className="text-sm font-medium" data-testid="transport-offer-recommendation">{rankingText(recommendation)}</p>
+      )}
       {limit !== undefined && (
         <p className="text-sm text-on-panel-muted">
           {t('transport.offers.limit', { amount: displayAmount, limit: formatMoney(locale, limit) })}
@@ -185,7 +213,7 @@ export const TransportRequestOffers = (props: TransportRequestOffersProps): Reac
       <TransportData emptyLabel={t('transport.offers.empty')} isEmpty={candidates => candidates.length === 0} query={query} t={t}>
         {candidates => (
           <ul className="flex min-w-0 flex-col gap-2">
-            {candidates.flatMap(({ isCompatible, offer }, index) => offer?.amount === undefined
+            {candidates.flatMap(({ isCompatible, offer, ranking }, index) => offer?.amount === undefined
               ? []
               : (
                   <OfferCandidate
@@ -195,6 +223,8 @@ export const TransportRequestOffers = (props: TransportRequestOffersProps): Reac
                     key={offer.id}
                     number={index + 1}
                     offer={offer}
+                    ratingBasisPoints={ranking?.ratingBasisPoints}
+                    recommendationReason={ranking?.recommendationReason}
                   />
                 ))}
           </ul>

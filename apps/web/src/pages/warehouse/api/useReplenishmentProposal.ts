@@ -46,7 +46,7 @@ export const useReplenishmentProposal = (warehouseId: string, productId: string)
     meta: canRead
       ? {
           channels: [inventoryChannel(warehouseId), organizationChannel(organizationId), marketChannel()],
-          eventCases: ['stockChanged', 'dealChanged', 'replenishmentPolicyChanged', 'listingsChanged'],
+          eventCases: ['stockChanged', 'dealChanged', 'replenishmentPolicyChanged', 'listingsChanged', 'organizationRatingChanged'],
         }
       : undefined,
     queryFn: canRead

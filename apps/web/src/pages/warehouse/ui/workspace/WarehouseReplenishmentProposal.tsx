@@ -12,6 +12,7 @@ import {
   ReplenishmentApprovalMode,
   ReplenishmentProposalState,
   ReplenishmentProposalWarning,
+  ReplenishmentRankingReason,
   ReplenishmentSupplierSource,
 } from '@skladburg/contracts/wms/v1/replenishment_proposal';
 import {
@@ -107,6 +108,13 @@ const SOURCES = new Map<ReplenishmentSupplierSource, { id: string; label: Messag
   [ReplenishmentSupplierSource.LAST_SUCCESSFUL_DEAL, { id: 'last-successful-deal', label: 'proposal.sourceLastSuccessful' }],
   [ReplenishmentSupplierSource.PREFERRED, { id: 'preferred', label: 'proposal.sourcePreferred' }],
   [ReplenishmentSupplierSource.PRODUCT_LINK, { id: 'product-link', label: 'proposal.sourceLink' }],
+  [ReplenishmentSupplierSource.RANKED, { id: 'ranked', label: 'proposal.sourceRanked' }],
+]);
+
+const RANKING_REASONS = new Map<ReplenishmentRankingReason, MessageKeyValue>([
+  [ReplenishmentRankingReason.EQUAL_TERMS, 'proposal.rankingEqualTerms'],
+  [ReplenishmentRankingReason.LOWEST_TOTAL, 'proposal.rankingLowestTotal'],
+  [ReplenishmentRankingReason.RATING, 'proposal.rankingRating'],
 ]);
 
 const WARNINGS = new Map<ReplenishmentProposalWarning, { id: string; label: MessageKeyValue }>([
@@ -146,6 +154,8 @@ const ProposalDetails = ({ action, isAutoApproved, proposal, state, t, warehouse
   const quote = offer?.quote;
   const stateText = readProposalState(state);
   const source = offer === undefined ? undefined : SOURCES.get(offer.supplierSource);
+  const rankingReason = offer === undefined ? undefined : RANKING_REASONS.get(offer.rankingReason);
+  const sourceLabel = rankingReason ?? source?.label;
   const amount = (value: bigint | undefined): ProposalFactValue | undefined => value === undefined
     ? undefined
     : ({
@@ -207,7 +217,7 @@ const ProposalDetails = ({ action, isAutoApproved, proposal, state, t, warehouse
       {offerRows.some(row => row.value !== undefined) && (
         <div className="min-w-0">
           <h4 className="text-sm font-semibold">{t('proposal.quote')}</h4>
-          {source !== undefined && <p className="mt-1 text-sm text-on-panel-muted">{t(source.label)}</p>}
+          {sourceLabel !== undefined && <p className="mt-1 text-sm text-on-panel-muted">{t(sourceLabel)}</p>}
           {quote?.method === DeliveryMethod.SUPPLIER && <p className="text-sm text-on-panel-muted">{t('proposal.supplierDelivery')}</p>}
           <ProposalRows rows={offerRows} t={t} />
         </div>

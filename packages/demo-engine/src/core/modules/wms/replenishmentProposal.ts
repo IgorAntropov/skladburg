@@ -19,14 +19,16 @@ import {
   ReplenishmentProposalSchema,
   ReplenishmentProposalState,
   ReplenishmentProposalWarning,
-  type ReplenishmentSupplierSource,
 } from '@skladburg/contracts/wms/v1/replenishment_proposal';
 import { WarehouseStockForecastState } from '@skladburg/contracts/wms/v1/warehouse_stock_forecast';
 
 import type { CalendarDateValue } from '../../calendar/index';
 import type { IModuleRuntime } from '../moduleRuntime';
 import type { ReplenishmentArrivalValue } from './replenishmentInbound';
-import type { ReplenishmentQuoteOptionValue } from './replenishmentQuote';
+import type {
+  ReplenishmentQuoteOptionValue,
+  ReplenishmentQuoteResultValue,
+} from './replenishmentQuote';
 
 import {
   addCalendarDays,
@@ -111,7 +113,7 @@ const projectOffer = (
   runtime: IModuleRuntime,
   warehouse: Warehouse,
   selected: ReplenishmentQuoteOptionValue,
-  supplierSource: ReplenishmentSupplierSource,
+  selection: ReplenishmentQuoteResultValue,
   preferredCarrierId: string | undefined,
   historicalCarrierId: string | undefined,
 ): ReplenishmentProposalOffer => {
@@ -140,10 +142,11 @@ const projectOffer = (
           total: rub(quote.totalMinor),
           unitPrice: rub(quote.unitPriceMinor),
         }),
+    rankingReason: selection.rankingReason,
     shipFromCityName: read.get('cities', shipFrom.cityId)?.name,
     supplierName: supplier.name,
     supplierOrganizationId: supplier.id,
-    supplierSource,
+    supplierSource: selection.source,
   });
 };
 
@@ -244,7 +247,7 @@ export const calculateReplenishmentProposal = (
     incomingQuantityBase: demand?.incomingQuantityBase,
     leadDays,
     neededQuantityBase: needed,
-    offer: projectOffer(runtime, warehouse, option, selection.source, settings.preferredCarrierOrganizationId, historicalCarrierId),
+    offer: projectOffer(runtime, warehouse, option, selection, settings.preferredCarrierOrganizationId, historicalCarrierId),
     orderQuantityBase,
     positionQuantityBase: demand?.positionQuantityBase,
     reorderPointQuantityBase: demand?.reorderPointQuantityBase,

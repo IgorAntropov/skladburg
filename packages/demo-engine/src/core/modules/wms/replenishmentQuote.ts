@@ -11,12 +11,15 @@ import type {
 } from '@skladburg/contracts/organization/v1/organization';
 
 import { AvailabilityStatus } from '@skladburg/contracts/catalog/v1/catalog';
+import { ProfileKind } from '@skladburg/contracts/organization/v1/organization';
 import {
   ReplenishmentProposalState,
+  ReplenishmentRankingReason,
   ReplenishmentSupplierSource,
 } from '@skladburg/contracts/wms/v1/replenishment_proposal';
 
 import type { CalendarDateValue } from '../../calendar/index';
+import type { IStateReader } from '../../state/index';
 import type { QuoteValue } from '../catalog/quote/quoteListing';
 import type { IModuleRuntime } from '../moduleRuntime';
 import type { RouteValue } from '../network/routeGraph';
@@ -39,6 +42,10 @@ import { quoteListing } from '../catalog/quote/quoteListing';
 import { resolveTier } from '../catalog/quote/tierPricing';
 import { MAX_DEAL_INTEGER } from '../deals/dealRules';
 import { findInterWarehouseRoutes } from '../network/localDelivery';
+import {
+  compareProfileRatings,
+  readProfileRating,
+} from '../reputation/ratingScore';
 import { createOutboundAvailability } from './outboundAvailability';
 import { planOutboundStock } from './outboundStockPlan';
 import {
@@ -55,6 +62,13 @@ export interface ReplenishmentQuoteOptionValue extends ReplenishmentQuoteListing
   shipFrom: Warehouse;
   state: ReplenishmentProposalState;
 }
+export interface ReplenishmentQuoteResultValue {
+  option?: ReplenishmentQuoteOptionValue | undefined;
+  rankingReason?: ReplenishmentRankingReason | undefined;
+  source: ReplenishmentSupplierSource;
+  state: ReplenishmentProposalState;
+}
+
 type ProposalDemandInputValue = Omit<Parameters<typeof calculateReplenishmentDemand>[0], 'leadDays'>;
 
 type ProposalDemandValue = ReturnType<typeof calculateReplenishmentDemand>;
@@ -76,12 +90,6 @@ interface ReplenishmentQuoteListingValue {
   priceUnitQuantityBase: bigint;
   supplier: Organization;
   terms: SalesTerms;
-}
-
-interface ReplenishmentQuoteResultValue {
-  option?: ReplenishmentQuoteOptionValue | undefined;
-  source: ReplenishmentSupplierSource;
-  state: ReplenishmentProposalState;
 }
 
 const isAvailable = (entry: WarehouseAvailability): boolean =>
@@ -219,6 +227,37 @@ const compareOptions = (first: ReplenishmentQuoteOptionValue, second: Replenishm
     || compareIds(first.shipFrom.id, second.shipFrom.id);
 };
 
+const chooseRankedSupplier = (
+  options: readonly ReplenishmentQuoteOptionValue[], read: IStateReader,
+): ReplenishmentQuoteResultValue | undefined => {
+  const [cheapest] = options;
+  if (cheapest?.state !== ReplenishmentProposalState.READY || cheapest.quote === undefined) {
+    return undefined;
+  }
+  const totalMinor = cheapest.quote.totalMinor;
+  const alternative = options.find(candidate => candidate.supplier.id !== cheapest.supplier.id);
+  if (alternative === undefined) {
+    return undefined;
+  }
+  if (alternative.quote?.totalMinor !== totalMinor) {
+    return { option: cheapest, rankingReason: ReplenishmentRankingReason.LOWEST_TOTAL,
+      source: ReplenishmentSupplierSource.RANKED, state: cheapest.state };
+  }
+
+  const tied = options.filter(candidate => candidate.quote?.totalMinor === totalMinor).map(option => ({
+    option, rating: readProfileRating(read, option.supplier.id, ProfileKind.SUPPLIER),
+  })).sort((current, prev) => compareProfileRatings(current.rating, prev.rating));
+  const [first] = tied;
+  if (first === undefined) {
+    return undefined;
+  }
+  const next = tied.find(candidate => candidate.option.supplier.id !== first.option.supplier.id);
+  const rankingReason = compareProfileRatings(first.rating, next?.rating) === 0
+    ? ReplenishmentRankingReason.EQUAL_TERMS
+    : ReplenishmentRankingReason.RATING;
+  return { option: first.option, rankingReason, source: ReplenishmentSupplierSource.RANKED, state: first.option.state };
+};
+
 export const readReplenishmentQuote = (runtime: IModuleRuntime, input: ReplenishmentQuoteInputValue): ReplenishmentQuoteResultValue => {
   const { read } = runtime;
   const viewer = read.get('organizations', input.warehouse.tenantId);
@@ -245,12 +284,14 @@ export const readReplenishmentQuote = (runtime: IModuleRuntime, input: Replenish
   const usable = all.filter(option => optionPriority(option.state) <= 1);
   const exchange = all.filter(option => option.state === ReplenishmentProposalState.DELIVERY_QUOTE_REQUIRED);
   const ranked = usable.length > 0 ? usable : exchange.length > 0 ? exchange : all;
+  const hasReadyOption = usable.some(option => option.state === ReplenishmentProposalState.READY);
 
   for (const [supplierId, source] of [
     [input.preferredSupplierId, ReplenishmentSupplierSource.PREFERRED],
     [input.suppliers.historicalSupplierId, ReplenishmentSupplierSource.LAST_SUCCESSFUL_DEAL],
   ] as const) {
-    const option = ranked.find(current => current.supplier.id === supplierId);
+    const option = ranked.find(current => current.supplier.id === supplierId
+      && (!hasReadyOption || current.state !== ReplenishmentProposalState.BUDGET_EXCEEDED));
     if (option !== undefined) {
       return { option, source, state: option.state };
     }
@@ -259,9 +300,15 @@ export const readReplenishmentQuote = (runtime: IModuleRuntime, input: Replenish
   if (option !== undefined && ranked.every(current => current.supplier.id === option.supplier.id)) {
     return { option, source: ReplenishmentSupplierSource.PRODUCT_LINK, state: option.state };
   }
+  const recommendation = chooseRankedSupplier(usable, read);
+  if (recommendation !== undefined) {
+    return recommendation;
+  }
   const fallbackState = input.suppliers.hasProductLinks
     ? option?.state ?? ReplenishmentProposalState.QUOTE_UNAVAILABLE
     : ReplenishmentProposalState.SUPPLIER_REQUIRED;
-  return { source: ReplenishmentSupplierSource.UNSPECIFIED,
-    state: usable.length > 0 ? ReplenishmentProposalState.SUPPLIER_REQUIRED : fallbackState };
+  return {
+    source: ReplenishmentSupplierSource.UNSPECIFIED,
+    state: fallbackState === ReplenishmentProposalState.READY ? ReplenishmentProposalState.SUPPLIER_REQUIRED : fallbackState,
+  };
 };

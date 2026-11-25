@@ -27,13 +27,17 @@ import type {
 import type { IEventOutbox } from '../moduleRuntime';
 
 import { profileRatingKey } from '../../state/ratingRecords';
-import { isOrganizationVerified } from '../../visibility/index';
+import {
+  isOrganizationVerified,
+  isProfileVerified,
+} from '../../visibility/index';
 import { readTripForDeal } from '../logistics/tripRecords';
 import { calculateProfileRating } from './profileRating';
 
 interface RatingChangesValue {
   hasLevelChange: boolean;
   hasRatingChange: boolean;
+  hasSupplierScoreChange: boolean;
 }
 
 type RatingSourceChangesValue = ReadonlyMap<TableName, readonly string[]>;
@@ -43,6 +47,7 @@ const writeProfileRatings = (
 ): RatingChangesValue => {
   let hasLevelChange = false;
   let hasRatingChange = false;
+  let hasSupplierScoreChange = false;
   for (const { kind, verificationLevel: baseLevel } of organization.profiles) {
     if (kind === ProfileKind.UNSPECIFIED) {
       continue;
@@ -76,9 +81,11 @@ const writeProfileRatings = (
     transaction.put('ratingChanges', { bytes: toBinary(RatingChangeSchema, change), id: changeId, organizationId, revision });
     hasLevelChange ||= verificationLevel !== (previous?.verificationLevel ?? Math.min(baseLevel, 3));
     hasRatingChange = true;
+    hasSupplierScoreChange ||= kind === ProfileKind.SUPPLIER && scoreBasisPoints !== previous?.scoreBasisPoints
+      && isProfileVerified(organization, ProfileKind.SUPPLIER);
   }
 
-  return { hasLevelChange, hasRatingChange };
+  return { hasLevelChange, hasRatingChange, hasSupplierScoreChange };
 };
 
 export const initializeOrganizationRatings = (transaction: IStateTransaction): void => {
@@ -127,7 +134,7 @@ export const updateOrganizationRatings = (
     affected.set(organizationId, reason);
   }
   const updated = new Set<string>();
-  let hasLevelChange = false;
+  let hasMarketChange = false;
   for (const [organizationId, reason] of affected) {
     const organization = transaction.get('organizations', organizationId);
     if (organization !== undefined) {
@@ -135,7 +142,7 @@ export const updateOrganizationRatings = (
       if (changes.hasRatingChange) {
         updated.add(organizationId);
       }
-      hasLevelChange ||= changes.hasLevelChange;
+      hasMarketChange ||= changes.hasLevelChange || changes.hasSupplierScoreChange;
     }
   }
   if (updated.size > 0) {
@@ -145,7 +152,7 @@ export const updateOrganizationRatings = (
         outbox.add(transaction, organizationChannel(organization.id), payload);
       }
     }
-    if (hasLevelChange) {
+    if (hasMarketChange) {
       outbox.add(transaction, marketChannel(), payload);
     }
   }

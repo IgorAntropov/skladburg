@@ -31,6 +31,14 @@ enum ReplenishmentSupplierSource {
   REPLENISHMENT_SUPPLIER_SOURCE_PREFERRED = 1;
   REPLENISHMENT_SUPPLIER_SOURCE_LAST_SUCCESSFUL_DEAL = 2;
   REPLENISHMENT_SUPPLIER_SOURCE_PRODUCT_LINK = 3;
+  REPLENISHMENT_SUPPLIER_SOURCE_RANKED = 4;
+}
+
+enum ReplenishmentRankingReason {
+  REPLENISHMENT_RANKING_REASON_UNSPECIFIED = 0;
+  REPLENISHMENT_RANKING_REASON_LOWEST_TOTAL = 1;
+  REPLENISHMENT_RANKING_REASON_RATING = 2;
+  REPLENISHMENT_RANKING_REASON_EQUAL_TERMS = 3;
 }
 
 enum ReplenishmentProposalWarning {
@@ -60,6 +68,7 @@ message ReplenishmentProposalOffer {
   string preferred_carrier_organization_id = 10;
   string preferred_carrier_name = 11;
   int64 price_unit_quantity_base = 12;
+  ReplenishmentRankingReason ranking_reason = 13;
 }
 
 message ReplenishmentProposal {

@@ -22,6 +22,7 @@ message ShowcaseSupplier {
   string name = 2;
   organization.v1.OrganizationLogo logo = 3;
   int32 verification_level = 4;
+  optional uint32 rating_basis_points = 5;
 }
 
 message ShowcasePackaging {
@@ -81,6 +82,7 @@ message ListShowcaseListingsRequest {
     (buf.validate.field).ignore = IGNORE_IF_ZERO_VALUE,
     (buf.validate.field).string.uuid = true
   ];
+  optional bool rank_by_rating = 6;
 }
 
 message ListShowcaseListingsResponse {

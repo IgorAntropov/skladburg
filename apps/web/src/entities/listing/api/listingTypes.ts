@@ -7,6 +7,7 @@ export type OwnListingsPageValue = PageValue<OwnListing>;
 
 export interface ShowcaseListParamsValue {
   query: string;
+  rankByRating?: boolean | undefined;
   sphereId: string;
   toWarehouseId: string;
 }

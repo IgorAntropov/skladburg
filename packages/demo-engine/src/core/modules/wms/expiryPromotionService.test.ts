@@ -11,6 +11,7 @@ import {
   RoleAssignmentSchema,
   RoleSchema,
 } from '@skladburg/contracts/access/v1/access';
+import { ShowcaseService } from '@skladburg/contracts/catalog/v1/showcase';
 import { ErrorCode } from '@skladburg/contracts/common/v1/error';
 import {
   DealSchema,
@@ -19,7 +20,10 @@ import {
   DealStatus,
 } from '@skladburg/contracts/deal/v1/deal';
 import { NotificationService } from '@skladburg/contracts/notification/v1/notification';
-import { WarehouseSchema } from '@skladburg/contracts/organization/v1/organization';
+import {
+  ProfileKind,
+  WarehouseSchema,
+} from '@skladburg/contracts/organization/v1/organization';
 import {
   ExpiryPromotionAvailability,
   ExpiryPromotionBlockReason,
@@ -63,6 +67,7 @@ import {
 } from '../../seed/seedIds';
 import { createSeedSnapshotWithTopology } from '../../seed/seedSnapshotWithTopology';
 import { nextUuid } from '../catalog/testing/catalogFixtures';
+import { setTestProfileRating } from '../reputation/testing/profileRatingFixture';
 import {
   addTestMember,
   callAs,
@@ -90,6 +95,7 @@ interface ExpiryPromotionFixtureValue {
   notifications: Client<typeof NotificationService>;
   realTime: FakeRealTimeValue;
   runtime: IModuleRuntime;
+  showcase: Client<typeof ShowcaseService>;
   stock: Client<typeof WarehouseStockService>;
 }
 
@@ -112,6 +118,7 @@ const createExpiryPromotionFixture = async (snapshot: EngineSnapshotValue | unde
     notifications: createClient(NotificationService, transport),
     realTime,
     runtime,
+    showcase: createClient(ShowcaseService, transport),
     stock: createClient(WarehouseStockService, transport),
   };
 };
@@ -126,7 +133,15 @@ const readGalaRows = async ({ client }: ExpiryPromotionFixtureValue): Promise<Li
 
 it('rejects a stale supplier proposal and records a refusal without advertising it', async () => {
   const fixture = await createExpiryPromotionFixture(undefined);
-  const { client, runtime } = fixture;
+  const { client, runtime, showcase } = fixture;
+  await runtime.command((transaction) => {
+    setTestProfileRating(transaction, tenantId, ProfileKind.SUPPLIER, 8450);
+  });
+  const customer = callAs(SeedUserId.ADMIN_1, SeedOrganizationId.CUSTOMER_1);
+  const ranking = { page: { pageSize: 200 }, rankByRating: true };
+  const initialShowcase = await showcase.listShowcaseListings(ranking, customer);
+  const initialRatings = runtime.read.list('profileRatings');
+  expect(initialShowcase.listings[0]?.supplier).toMatchObject({ organizationId: tenantId, ratingBasisPoints: 8450 });
   const [risk] = await readGalaRows(fixture);
   if (risk?.offer === undefined) {
     throw new Error('Missing offer');
@@ -147,6 +162,8 @@ it('rejects a stale supplier proposal and records a refusal without advertising 
   await client.decideExpiryPromotion(request, SUPPLIER);
   expect((await readGalaRows(fixture))[0]).toMatchObject({ decision: ExpiryPromotionDecision.REJECTED, decisionVersion: 1n });
   expect(runtime.read.list('notifications')).toHaveLength(notifications);
+  expect(runtime.read.list('profileRatings')).toEqual(initialRatings);
+  expect(await showcase.listShowcaseListings(ranking, customer)).toEqual(initialShowcase);
 }, 20_000);
 
 it('notifies a returning customer once and reserves the exact batch only on supplier confirmation', async () => {

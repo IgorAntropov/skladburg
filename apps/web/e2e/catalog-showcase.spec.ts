@@ -17,8 +17,14 @@ import {
 } from './fixtures/demoData.ts';
 import { createStoreGraphicsPreferenceIfAbsentScript } from './fixtures/graphicsPreference.ts';
 import { toSectionHash } from './fixtures/routes.ts';
-import { test } from './fixtures/test.ts';
-import { DESKTOP_VIEWPORT } from './fixtures/viewports.ts';
+import {
+  expect,
+  test,
+} from './fixtures/test.ts';
+import {
+  DESKTOP_VIEWPORT,
+  PHONE_VIEWPORT,
+} from './fixtures/viewports.ts';
 import { createAssistantRobot } from './robots/assistant-robot.ts';
 import {
   createCatalogRobot,
@@ -95,6 +101,31 @@ test.describe('showcase of the catalog for a customer', () => {
     await catalog.expectInspectorOpen(GOLDEN_APPLES.name);
     await catalog.expectInspectorQuote(moscow);
     await catalog.expectInspectorCityAvailability(GOLDEN_APPLES.supplierCityName);
+  });
+
+  test('starts with rated suppliers and keeps the chosen name order after loading another page', async ({ browserName, page }) => {
+    const isPhone = browserName === 'webkit';
+    if (isPhone) {
+      await page.setViewportSize(PHONE_VIEWPORT);
+      await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+    }
+    await createNavigationRobot(page).openSection('catalog');
+    await createCatalogRobot(page).expectShowcaseOpen();
+    const filters = page.getByTestId('catalog-filters-toggle');
+    if (await filters.isVisible()) {
+      await filters.click();
+    }
+    const sort = page.getByTestId('catalog-showcase-sort').locator('select');
+    const rows = page.getByTestId('catalog-showcase-list').getByTestId(/^catalog-showcase-row-/);
+    await expect(sort).toHaveValue('rating');
+    await expect(rows.first().getByTestId('showcase-supplier-rating')).toBeVisible();
+
+    await sort.selectOption('name');
+    await expect(rows.first().getByTestId('showcase-supplier-rating')).toHaveCount(0);
+    await page.getByTestId('catalog-show-more').click();
+    await expect(rows).toHaveCount(60);
+    await expect(sort).toHaveValue('name');
+    await expect(rows.first().getByTestId('showcase-supplier-rating')).toHaveCount(0);
   });
 });
 

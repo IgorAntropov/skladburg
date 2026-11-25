@@ -13,7 +13,6 @@ import {
   LogisticsService,
   TransportOfferCandidateSchema,
 } from '@skladburg/contracts/logistics/v1/logistics';
-import { TransportRequestStatus } from '@skladburg/contracts/logistics/v1/logistics_records';
 
 import type { EngineRequestHandler } from '../../router/engineRouter';
 import type { IModuleRuntime } from '../moduleRuntime';
@@ -24,7 +23,6 @@ import {
 } from '../../router/engineRouter';
 import { compareIds } from '../../state/index';
 import { paginate } from '../pagination';
-import { canCarryTransportRequest } from './transportMatching';
 
 export const createLogisticsService = (runtime: IModuleRuntime): ServiceImpl<typeof LogisticsService> => {
   const { errors, getWorldTimeMs, guard, read } = runtime;
@@ -48,7 +46,8 @@ export const createLogisticsService = (runtime: IModuleRuntime): ServiceImpl<typ
       return create(GetTransportRequestResponseSchema, { transportRequest: view });
     },
     getTrip: async (request, context) => (await tripService()).getTrip(request, context),
-    listTransportOffers: (request, context) => {
+    listTransportOffers: async (request, context) => {
+      const { paginateOrdered, rankTransportOffers } = await import('./transportOfferRanking');
       const method = LogisticsService.method.listTransportOffers;
       const { organizationId } = guard.guardPermissionCall(read, method, request, context.requestHeader);
       const record = read.get('transportRequests', request.transportRequestId);
@@ -56,26 +55,17 @@ export const createLogisticsService = (runtime: IModuleRuntime): ServiceImpl<typ
         throw errors.notFound(EntityKind.TRANSPORT_REQUEST);
       }
 
-      const now = getWorldTimeMs();
-      const candidates = read.listBy('transportOffers', 'transportRequestId', record.id)
-        .map(offer => ({
-          isCompatible: record.status === TransportRequestStatus.OPEN
-            && canCarryTransportRequest(read, record, offer.carrierOrganizationId, now),
-          offer,
-        }))
-        .sort((current, prev) => {
-          if (current.isCompatible !== prev.isCompatible) {
-            return current.isCompatible ? -1 : 1;
-          }
-          const currentAmount = current.offer.amount?.amountMinor ?? 0n;
-          const prevAmount = prev.offer.amount?.amountMinor ?? 0n;
-
-          return currentAmount === prevAmount ? compareIds(current.offer.id, prev.offer.id) : currentAmount < prevAmount ? -1 : 1;
-        });
-      const { items, page } = paginate(candidates, candidate => candidate.offer.id, request.page, errors);
+      const candidates = rankTransportOffers(read, record, getWorldTimeMs());
+      const { items, page } = paginateOrdered(
+        candidates, candidate => candidate.offer.id, [organizationId, record.id], request.page, errors,
+      );
 
       return create(ListTransportOffersResponseSchema, {
-        candidates: items.map(candidate => create(TransportOfferCandidateSchema, candidate)),
+        candidates: items.map(({ isCompatible, offer, ratingBasisPoints, recommendationReason }) => create(TransportOfferCandidateSchema, {
+          isCompatible,
+          offer,
+          ranking: isCompatible ? { ratingBasisPoints, recommendationReason } : undefined,
+        })),
         page,
       });
     },

@@ -35,11 +35,12 @@ export const ShowcaseWorkspace = ({
   const searchRef = useRef<HTMLInputElement>(null);
   const [sphereId, setSphereId] = useState('');
   const [hasSearchText, setHasSearchText] = useState(false);
+  const [isRankedByRating, setIsRankedByRating] = useState(true);
   const { appliedText, reset: resetSearch, setText } = useDebouncedText(SEARCH_DELAY_MS);
 
   const params = useMemo<ShowcaseListParamsValue>(
-    () => ({ query: appliedText.slice(0, MAX_SEARCH_LENGTH), sphereId, toWarehouseId: destination.id }),
-    [appliedText, destination.id, sphereId],
+    () => ({ query: appliedText.slice(0, MAX_SEARCH_LENGTH), rankByRating: isRankedByRating, sphereId, toWarehouseId: destination.id }),
+    [appliedText, destination.id, isRankedByRating, sphereId],
   );
 
   const isFiltered = appliedText !== '' || sphereId !== '';
@@ -68,10 +69,12 @@ export const ShowcaseWorkspace = ({
       <ShowcaseFilters
         destination={destination}
         destinationOptions={destinationOptions}
+        isRankedByRating={isRankedByRating}
         isResetShown={isResetShown}
         onDestinationChange={onDestinationChange}
         onReset={handleReset}
         onSearchChange={handleSearchChange}
+        onSortChange={setIsRankedByRating}
         onSphereChange={setSphereId}
         searchRef={searchRef}
         sphereId={sphereId}

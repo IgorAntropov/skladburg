@@ -48,6 +48,20 @@ message TransportOffer {
   google.protobuf.Timestamp submitted_at = 5;
 }
 
+enum TransportRecommendationReason {
+  TRANSPORT_RECOMMENDATION_REASON_UNSPECIFIED = 0;
+  TRANSPORT_RECOMMENDATION_REASON_LAST_SUCCESSFUL_TRIP = 1;
+  TRANSPORT_RECOMMENDATION_REASON_ONLY_COMPATIBLE_OFFER = 2;
+  TRANSPORT_RECOMMENDATION_REASON_LOWEST_PRICE = 3;
+  TRANSPORT_RECOMMENDATION_REASON_RATING = 4;
+  TRANSPORT_RECOMMENDATION_REASON_EQUAL_TERMS = 5;
+}
+
+message TransportOfferRanking {
+  optional uint32 rating_basis_points = 1;
+  TransportRecommendationReason recommendation_reason = 2;
+}
+
 message TransportRequestRecord {
   string id = 1;
   string deal_id = 2;

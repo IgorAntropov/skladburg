@@ -40,7 +40,7 @@ import { TransportCargoDetails } from './TransportCargoDetails';
 import { TransportData } from './TransportData';
 import { useTransportEditorSlot } from './TransportEditorSlot';
 import { TransportProperty } from './TransportProperty';
-import { TransportRequestOffers } from './TransportRequestOffers';
+import { TransportRequestOffersSlot } from './TransportRequestOffersSlot';
 import { TransportRoute } from './TransportRoute';
 import { TransportStatus } from './TransportStatus';
 
@@ -148,7 +148,7 @@ const RequestContent = ({ formatTime, id, readCity, request, t }: RequestContent
         </dl>
       )}
       {isShipper && isOpen && (
-        <TransportRequestOffers
+        <TransportRequestOffersSlot
           onRefresh={refresh}
           onStatusFocus={handleStatusFocus}
           requestId={id}

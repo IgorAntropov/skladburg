@@ -171,6 +171,8 @@ export const fundExchangeTrip = async ({
     await advanceClock(TRANSPORT_BOT_WAIT_MS);
     await shipperTransport.expectOfferAmount(automaticOfferAmount);
   }
+  await expect(shipperPage.getByTestId('transport-offer-recommendation')).toHaveCount(1);
+  await expect(carrierRequest.getByTestId('transport-offer-recommendation')).toHaveCount(0);
   await shipperTransport.selectOffer();
   const tripAddress = await carrierTransport.openSelectedTrip();
   await carrierTransport.expectTripStatus(TripStatus.AWAITING_CONFIRMATION);

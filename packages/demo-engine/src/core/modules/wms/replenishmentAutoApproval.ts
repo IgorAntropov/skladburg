@@ -5,6 +5,7 @@ import {
   ErrorDetailSchema,
 } from '@skladburg/contracts/common/v1/error';
 import { ReplenishmentAutoApprovalReason } from '@skladburg/contracts/wms/v1/replenishment_policy';
+import { ReplenishmentSupplierSource } from '@skladburg/contracts/wms/v1/replenishment_proposal';
 
 import type { IModuleRuntime } from '../moduleRuntime';
 import type { ReplenishmentPolicyKeyValue } from './replenishmentPolicyRecords';
@@ -50,7 +51,11 @@ export const runReplenishmentAutoApproval = async (runtime: IModuleRuntime, key:
         return;
       }
       const snapshot = { ...runtime, getWorldTimeMs: (): number => transaction.worldTimeMs, read: transaction };
-      const terms = readReplenishmentApprovalTerms(calculateReplenishmentProposal(snapshot, warehouse, product));
+      const calculation = calculateReplenishmentProposal(snapshot, warehouse, product);
+      if (calculation.proposal.offer?.supplierSource === ReplenishmentSupplierSource.RANKED) {
+        return;
+      }
+      const terms = readReplenishmentApprovalTerms(calculation);
       const budget = policy.settings?.orderBudget;
       if (terms === undefined || !isMoneyWithin(terms.total, limit) || (budget !== undefined && !isMoneyWithin(terms.total, budget))) {
         return;

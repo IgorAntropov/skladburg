@@ -45,6 +45,7 @@ message TransportRequest {
 message TransportOfferCandidate {
   TransportOffer offer = 1;
   bool is_compatible = 2;
+  TransportOfferRanking ranking = 3;
 }
 
 message PublishTransportRequestRequest {

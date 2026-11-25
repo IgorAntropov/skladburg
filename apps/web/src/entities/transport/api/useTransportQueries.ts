@@ -17,6 +17,8 @@ import { useCallback } from 'react';
 import {
   collectPages,
   createOrganizationQueryMeta,
+  getFieldViolations,
+  parseApiError,
   useActingContext,
   useApiClient,
 } from '@/shared/api';
@@ -27,6 +29,7 @@ import {
 } from './transportQueryScope';
 
 const LIVE_TRIP_REFRESH_MS = 15_000;
+const OFFER_EVENTS = [...TRANSPORT_EVENTS, 'organizationRatingChanged'] as const;
 
 type ReadTransportValue<TData> = (service: Client<typeof LogisticsService>, signal: AbortSignal) => Promise<TData>;
 
@@ -35,13 +38,14 @@ const useTransportQuery = <TData>(
   isEnabled: boolean,
   read: ReadTransportValue<TData>,
   refetchInterval?: ((data: TData | undefined) => false | number),
+  eventCases: typeof OFFER_EVENTS | typeof TRANSPORT_EVENTS = TRANSPORT_EVENTS,
 ): UseQueryResult<TData> => {
   const client = useApiClient();
   const { organizationId, userId } = useActingContext();
   const canLoad = isEnabled && organizationId !== undefined && userId !== undefined;
 
   return useQuery({
-    meta: createOrganizationQueryMeta(organizationId, TRANSPORT_EVENTS),
+    meta: createOrganizationQueryMeta(organizationId, eventCases),
     queryFn: canLoad
       ? async ({ signal }): Promise<TData> => {
         const { LogisticsService } = await import('@skladburg/contracts/logistics/v1/logistics');
@@ -71,10 +75,21 @@ export const useTransportRequest = (id: string | undefined, isEnabled: boolean):
   });
 
 export const useTransportOffers = (id: string | undefined, isEnabled: boolean): UseQueryResult<TransportOfferCandidate[]> =>
-  useTransportQuery(['offers', id ?? ''], isEnabled && id !== undefined, (service, signal) => collectPages(async (page) => {
-    const response = await service.listTransportOffers({ page, transportRequestId: id }, { signal });
-    return { items: response.candidates, nextPageToken: response.page?.nextPageToken ?? '' };
-  }));
+  useTransportQuery(['offers', id ?? ''], isEnabled && id !== undefined, async (service, signal): Promise<TransportOfferCandidate[]> => {
+    const read = (): Promise<TransportOfferCandidate[]> => collectPages(async (page) => {
+      const response = await service.listTransportOffers({ page, transportRequestId: id }, { signal });
+      return { items: response.candidates, nextPageToken: response.page?.nextPageToken ?? '' };
+    });
+    try {
+      return await read();
+    }
+    catch (error) {
+      if (!signal.aborted && getFieldViolations(parseApiError(error)).some(violation => violation.ruleId === 'page_token.invalid')) {
+        return read();
+      }
+      throw error;
+    }
+  }, undefined, OFFER_EVENTS);
 
 export const readTransportTrips: ReadTransportValue<Trip[]> = (service, signal) => collectPages(async (page) => {
   const response = await service.listTrips({ page }, { signal });

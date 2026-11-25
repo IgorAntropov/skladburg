@@ -34,9 +34,16 @@ import {
   PublishTransportRequestRequestSchema,
   TripMapTrackSchema,
 } from '@skladburg/contracts/logistics/v1/logistics';
-import { TransportRequestStatus } from '@skladburg/contracts/logistics/v1/logistics_records';
+import {
+  TransportRecommendationReason,
+  TransportRequestStatus,
+} from '@skladburg/contracts/logistics/v1/logistics_records';
 import { TripDocumentsService } from '@skladburg/contracts/logistics/v1/trip_documents';
-import { TripStatus } from '@skladburg/contracts/logistics/v1/trip_records';
+import {
+  TripRecordSchema,
+  TripStatus,
+} from '@skladburg/contracts/logistics/v1/trip_records';
+import { ProfileKind } from '@skladburg/contracts/organization/v1/organization';
 import {
   PaymentService,
   SafeDealPaymentStatus,
@@ -84,6 +91,7 @@ import {
   createDealFixture,
   createSubmittedDeal,
 } from '../deals/testing/dealFixtures';
+import { setTestProfileRating } from '../reputation/testing/profileRatingFixture';
 import {
   addTestMember,
   callAs,
@@ -201,6 +209,18 @@ const publishFixture = async (fixture: DealFixtureValue, caller = CUSTOMER_CALL)
 };
 
 const prepareRequest = async (caller = CUSTOMER_CALL): Promise<RequestFixtureValue> => publishFixture(await prepareDeal(), caller);
+
+const enableSecondCarrier = async (harness: ModuleHarnessValue): Promise<void> => {
+  await harness.runtime.command((transaction) => {
+    const [lane] = transaction.listBy('carrierLanes', 'tenantId', SeedOrganizationId.CARRIER_1);
+    const [vehicle] = transaction.listBy('vehicles', 'tenantId', SeedOrganizationId.CARRIER_1);
+    if (lane === undefined || vehicle === undefined) {
+      throw new Error('Expected the first carrier fleet');
+    }
+    transaction.put('carrierLanes', create(CarrierLaneSchema, { ...lane, id: nextUuid(), tenantId: SeedOrganizationId.CARRIER_2 }));
+    transaction.put('vehicles', create(VehicleSchema, { ...vehicle, id: nextUuid(), tenantId: SeedOrganizationId.CARRIER_2 }));
+  });
+};
 
 const selectFixture = async (fixture: RequestFixtureValue, caller = CUSTOMER_CALL): Promise<void> => {
   const { createOffer, id, logistics, version } = fixture;
@@ -343,18 +363,9 @@ describe('LogisticsService', () => {
   it('requires the shipper to select and records only one winner under concurrent commands', async () => {
     const { createOffer, deal, harness, id, logistics, version } = await prepareRequest(SUPPLIER_1_CALL);
     const { offer } = await logistics.submitTransportOffer({ ...createOffer, idempotencyKey: nextUuid() }, CARRIER_ONE);
+    await enableSecondCarrier(harness);
     await harness.runtime.command((transaction) => {
-      const [lane] = transaction.listBy('carrierLanes', 'tenantId', SeedOrganizationId.CARRIER_1);
-      const [vehicle] = transaction.listBy('vehicles', 'tenantId', SeedOrganizationId.CARRIER_1);
-      if (lane === undefined || vehicle === undefined) {
-        throw new Error('Expected the first carrier fleet');
-      }
-      transaction.put('carrierLanes', create(CarrierLaneSchema, {
-        ...lane, id: nextUuid(), tenantId: SeedOrganizationId.CARRIER_2,
-      }));
-      transaction.put('vehicles', create(VehicleSchema, {
-        ...vehicle, id: nextUuid(), tenantId: SeedOrganizationId.CARRIER_2,
-      }));
+      setTestProfileRating(transaction, SeedOrganizationId.CARRIER_1, ProfileKind.CARRIER, 10_000);
     });
     const cheaper = buildRub(70_000n);
     const alternative = await logistics.submitTransportOffer({
@@ -362,6 +373,7 @@ describe('LogisticsService', () => {
     }, CARRIER_TWO);
     const offers = await logistics.listTransportOffers({ transportRequestId: id }, SUPPLIER_1_CALL);
     expect(offers.candidates.map(candidate => candidate.offer?.id)).toEqual([alternative.offer?.id, offer?.id]);
+    expect(offers.candidates[0]?.ranking?.recommendationReason).toBe(TransportRecommendationReason.LOWEST_PRICE);
     const select = {
       confirmedAmount: AMOUNT,
       expectedVersion: version,
@@ -439,6 +451,48 @@ describe('LogisticsService', () => {
     const invalidations = harness.events.filter(event => event.payload.case === 'transportRequestChanged').map(event => event.channel);
     expect(invalidations).toContain(organizationChannel(SeedOrganizationId.CARRIER_1));
     expect(invalidations).not.toContain(organizationChannel(SeedOrganizationId.CARRIER_2));
+  });
+
+  it('recommends a compatible bid by rating at equal prices unless the last successful carrier sent a bid', async () => {
+    const { createOffer, deal, harness, id, logistics } = await prepareRequest();
+    await enableSecondCarrier(harness);
+    const first = await logistics.submitTransportOffer({ ...createOffer, idempotencyKey: nextUuid() }, CARRIER_ONE);
+    const second = await logistics.submitTransportOffer({ ...createOffer, idempotencyKey: nextUuid() }, CARRIER_TWO);
+    await harness.runtime.command((transaction) => {
+      setTestProfileRating(transaction, SeedOrganizationId.CARRIER_2, ProfileKind.CARRIER, 9200);
+    });
+    const pageOne = await logistics.listTransportOffers({ page: { pageSize: 1 }, transportRequestId: id }, CUSTOMER_CALL);
+    expect(pageOne.candidates).toMatchObject([{
+      offer: second.offer, ranking: { ratingBasisPoints: 9200, recommendationReason: TransportRecommendationReason.RATING },
+    }]);
+    const pageToken = pageOne.page?.nextPageToken ?? '';
+    const pageTwo = await logistics.listTransportOffers({ page: { pageSize: 1, pageToken }, transportRequestId: id }, CUSTOMER_CALL);
+    expect(pageTwo.candidates).toMatchObject([
+      { offer: first.offer, ranking: { recommendationReason: TransportRecommendationReason.UNSPECIFIED } },
+    ]);
+
+    await harness.runtime.command((transaction) => {
+      const previousDealId = nextUuid();
+      transaction.put('deals', { ...deal, id: previousDealId, status: DealStatus.CLOSED });
+      transaction.put('trips', create(TripRecordSchema, {
+        customerOrganizationId: deal.customerOrganizationId,
+        dealId: previousDealId,
+        id: nextUuid(),
+        status: TripStatus.CLOSED,
+        supplierOrganizationId: deal.supplierOrganizationId,
+        transportOrder: {
+          carrierOrganizationId: SeedOrganizationId.CARRIER_1,
+          delivery: { cityId: SeedCityId.MOSCOW, organizationId: deal.customerOrganizationId },
+          pickup: { cityId: SeedCityId.KRASNODAR, organizationId: deal.supplierOrganizationId },
+        },
+      }));
+    });
+    const previousPage = logistics.listTransportOffers({ page: { pageSize: 1, pageToken }, transportRequestId: id }, CUSTOMER_CALL);
+    expect(readErrorDetail(await captureError(previousPage))).toMatchObject({ code: ErrorCode.VALIDATION_FAILED });
+    const latest = await logistics.listTransportOffers({ transportRequestId: id }, CUSTOMER_CALL);
+    expect(latest.candidates[0]).toMatchObject({
+      offer: first.offer, ranking: { recommendationReason: TransportRecommendationReason.LAST_SUCCESSFUL_TRIP },
+    });
   });
 
   it('rechecks availability at selection and closes the request atomically on deal cancellation', async () => {

@@ -19,6 +19,7 @@ import {
   buildSphereTree,
   useSpheresQuery,
 } from '@/entities/organization';
+import { useI18n } from '@/shared/i18n';
 import {
   Button,
   SelectField,
@@ -27,16 +28,19 @@ import {
 import type { CatalogPageTranslate } from '../../i18n/catalogSection';
 import type { DestinationOptionValue } from '../../lib/destinationOptions';
 
+import { showcaseOrderMessages } from '../../i18n/showcaseOrderRu';
 import { useCatalogTexts } from '../../model/useCatalogTexts';
 import { CatalogSearchField } from '../CatalogSearchField';
 
 interface ShowcaseFiltersProps {
   destination: DestinationOptionValue;
   destinationOptions: readonly DestinationOptionValue[];
+  isRankedByRating: boolean;
   isResetShown: boolean;
   onDestinationChange: (warehouseId: string) => void;
   onReset: () => void;
   onSearchChange: (text: string) => void;
+  onSortChange: (isRankedByRating: boolean) => void;
   onSphereChange: (sphereId: string) => void;
   searchRef: Ref<HTMLInputElement>;
   sphereId: string;
@@ -44,7 +48,7 @@ interface ShowcaseFiltersProps {
 
 const BRANCH_MARK = '– ';
 
-const GRID_CLASS_NAME = 'grid grid-cols-1 gap-3 @lg:grid-cols-2 @3xl:grid-cols-[1.4fr_1fr_1fr]';
+const GRID_CLASS_NAME = 'grid grid-cols-1 gap-3 @lg:grid-cols-3 @4xl:grid-cols-[1.4fr_1fr_1fr_1fr]';
 
 const OPEN_BLOCK_CLASS_NAME = 'flex flex-col gap-3 @lg:contents';
 
@@ -59,22 +63,27 @@ const formatDestinationLabel = (t: CatalogPageTranslate, option: DestinationOpti
 export const ShowcaseFilters = ({
   destination,
   destinationOptions,
+  isRankedByRating,
   isResetShown,
   onDestinationChange,
   onReset,
   onSearchChange,
+  onSortChange,
   onSphereChange,
   searchRef,
   sphereId,
 }: ShowcaseFiltersProps): ReactElement => {
   const { t } = useCatalogTexts();
+  const { createSectionTranslator } = useI18n();
+  const orderText = createSectionTranslator(showcaseOrderMessages);
   const spheresQuery = useSpheresQuery();
   const filtersId = useId();
   const [isFiltersOpen, setIsFiltersOpen] = useState(false);
 
   const sphereOptions = useMemo(() => buildSphereTree(spheresQuery.data ?? []), [spheresQuery.data]);
   const sphereName = sphereOptions.find(option => option.id === sphereId)?.name;
-  const summary = [formatDestinationLabel(t, destination), sphereName].filter(part => part !== undefined).join(' · ');
+  const sortLabel = orderText(isRankedByRating ? 'catalog.showcaseOrder.rating' : 'catalog.showcaseOrder.name');
+  const summary = [formatDestinationLabel(t, destination), sphereName, sortLabel].filter(part => part !== undefined).join(' · ');
 
   const handleSearchChange = (event: ChangeEvent<HTMLInputElement>): void => {
     console.log('> ShowcaseFilters -> handleSearchChange:', { length: event.target.value.length });
@@ -91,6 +100,10 @@ export const ShowcaseFilters = ({
     onDestinationChange(event.target.value);
   };
 
+  const handleSortChange = (event: ChangeEvent<HTMLSelectElement>): void => {
+    onSortChange(event.target.value === 'rating');
+  };
+
   const handleToggleClick = (): void => {
     console.log('> ShowcaseFilters -> handleToggleClick:', { isFiltersOpen });
     setIsFiltersOpen(current => !current);
@@ -105,7 +118,7 @@ export const ShowcaseFilters = ({
     <div className="@container flex flex-col gap-3">
       <div className={GRID_CLASS_NAME}>
         <CatalogSearchField
-          className="@lg:col-span-2 @3xl:col-span-1"
+          className="@lg:col-span-3 @4xl:col-span-1"
           name="catalog-search"
           onChange={handleSearchChange}
           ref={searchRef}
@@ -149,6 +162,18 @@ export const ShowcaseFilters = ({
               {destinationOptions.map(option => (
                 <option key={option.id} value={option.id}>{formatDestinationLabel(t, option)}</option>
               ))}
+            </SelectField>
+          </div>
+          <div data-testid="catalog-showcase-sort">
+            <SelectField
+              label={orderText('catalog.showcaseOrder.label')}
+              messageLines={0}
+              name="catalog-sort"
+              onChange={handleSortChange}
+              value={isRankedByRating ? 'rating' : 'name'}
+            >
+              <option value="rating">{orderText('catalog.showcaseOrder.rating')}</option>
+              <option value="name">{orderText('catalog.showcaseOrder.name')}</option>
             </SelectField>
           </div>
           {isResetShown && (

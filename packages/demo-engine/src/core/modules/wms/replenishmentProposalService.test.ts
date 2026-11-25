@@ -28,6 +28,7 @@ import {
   TripRecordSchema,
   TripStatus,
 } from '@skladburg/contracts/logistics/v1/trip_records';
+import { ProfileKind } from '@skladburg/contracts/organization/v1/organization';
 import {
   organizationChannel,
   SUPPORT_SESSION_HEADER,
@@ -42,6 +43,7 @@ import {
   ReplenishmentProposalService,
   ReplenishmentProposalState,
   ReplenishmentProposalWarning,
+  ReplenishmentRankingReason,
   ReplenishmentSupplierSource,
 } from '@skladburg/contracts/wms/v1/replenishment_proposal';
 import { StockBalanceSchema } from '@skladburg/contracts/wms/v1/stock';
@@ -78,6 +80,7 @@ import { createTestSupportAccessSession } from '../../state/testRecords';
 import { findPriceList } from '../catalog/catalogRecords';
 import { nextUuid } from '../catalog/testing/catalogFixtures';
 import { rub } from '../deals/dealRules';
+import { setTestProfileRating } from '../reputation/testing/profileRatingFixture';
 import {
   addTestMember,
   callAs,
@@ -383,9 +386,9 @@ it.each([
   }
 });
 
-it('leaves ambiguous links unresolved, uses exact closed history and then the eligible preferred supplier', async () => {
+it('ranks linked suppliers and uses exact closed history or an eligible explicit preference first', async () => {
   const world = await openWorld();
-  await savePolicy(world.engine, 0n, {});
+  await savePolicy(world.engine, 0n, { autoApprovalLimit: rub(7_000_000n) });
   const alternateSupplierId = SeedOrganizationId.SUPPLIER_2;
   const historicalDealId = nextUuid();
   const alternateListingId = nextUuid();
@@ -395,7 +398,7 @@ it('leaves ambiguous links unresolved, uses exact closed history and then the el
     const price = state.get('listingPrices', source.id);
     const priceList = findPriceList(state, alternateSupplierId);
     const terms = state.get('salesTerms', SUPPLIER);
-    if (product === undefined || price === undefined || priceList === undefined || terms === undefined) {
+    if (product === undefined || price === undefined || priceList === undefined || terms?.ownDelivery === undefined) {
       throw new Error('Expected the seed catalog');
     }
     const newProductId = nextUuid();
@@ -410,10 +413,55 @@ it('leaves ambiguous links unresolved, uses exact closed history and then the el
       })], id: alternateListingId, productId: newProductId, tenantId: alternateSupplierId,
     });
     state.put('listingPrices', { ...price, listingId: alternateListingId, priceListId: priceList.id, tenantId: alternateSupplierId });
-    state.put('salesTerms', { ...terms, organizationId: alternateSupplierId });
+    state.put('salesTerms', {
+      ...terms, organizationId: alternateSupplierId,
+      ownDelivery: { ...terms.ownDelivery, minimumCharge: rub(2_000_000n), pricePerKm: rub(0n) },
+    });
+    setTestProfileRating(state, alternateSupplierId, ProfileKind.SUPPLIER, 10_000);
   });
-  expect((await proposalClient(alternate).getReplenishmentProposal(KEY, DIRECTOR)).proposal?.state)
-    .toBe(ReplenishmentProposalState.SUPPLIER_REQUIRED);
+  const originalProposal = (await proposalClient(alternate).getReplenishmentProposal(KEY, DIRECTOR)).proposal;
+  expect(originalProposal).toMatchObject({
+    offer: {
+      quote: { total: rub(FULL_PRICE_MINOR) }, rankingReason: ReplenishmentRankingReason.LOWEST_TOTAL,
+      supplierOrganizationId: SUPPLIER, supplierSource: ReplenishmentSupplierSource.RANKED,
+    },
+    state: ReplenishmentProposalState.READY,
+  });
+  const policy = createClient(ReplenishmentPolicyService, createEngineTransport(alternate, true));
+  await policy.setReplenishmentAutoApproval({ ...KEY, expectedVersion: 1n, idempotencyKey: nextUuid(), isEnabled: true }, DIRECTOR);
+  const previousDealCount = (await world.storage.load())?.collections.deals.size;
+  for (let step = 0; step < 4; step += 1) {
+    world.realTime.advance(15_000);
+    await alternate.tick();
+  }
+  expect((await world.storage.load())?.collections.deals.size).toBe(previousDealCount);
+  const manualProposal = (await proposalClient(alternate).getReplenishmentProposal(KEY, DIRECTOR)).proposal;
+  expect(manualProposal?.state).toBe(ReplenishmentProposalState.READY);
+  const equalTotal = await changeWorld(world, (state) => {
+    const terms = state.get('salesTerms', SUPPLIER);
+    if (terms?.ownDelivery === undefined) {
+      throw new Error('Expected supplier delivery terms');
+    }
+    state.put('salesTerms', {
+      ...terms, organizationId: alternateSupplierId,
+      ownDelivery: { ...terms.ownDelivery, minimumCharge: rub(1_524_000n), pricePerKm: rub(0n) },
+    });
+  });
+  expect((await proposalClient(equalTotal).getReplenishmentProposal(KEY, DIRECTOR)).proposal?.offer).toMatchObject({
+    quote: { total: rub(FULL_PRICE_MINOR) }, rankingReason: ReplenishmentRankingReason.RATING,
+    supplierOrganizationId: alternateSupplierId,
+  });
+  const staleApproval = proposalClient(equalTotal).approveReplenishmentProposal({
+    ...KEY, calculationToken: manualProposal?.calculationToken ?? '', expectedTotal: rub(FULL_PRICE_MINOR), idempotencyKey: nextUuid(),
+  }, DIRECTOR);
+  expect(readErrorDetail(await captureError(staleApproval)).params).toMatchObject({
+    case: 'validationFailed', value: { violations: [{ fieldPath: 'calculation_token', ruleId: 'replenishment.terms_changed' }] },
+  });
+  await savePolicy(equalTotal, 2n, { orderBudget: rub(FULL_PRICE_MINOR - 1n) });
+  expect((await proposalClient(equalTotal).getReplenishmentProposal(KEY, DIRECTOR)).proposal).toMatchObject({
+    calculationToken: '', state: ReplenishmentProposalState.BUDGET_EXCEEDED,
+  });
+  await savePolicy(equalTotal, 3n, {});
   const historical = await changeWorld(world, (state) => {
     const id = historicalDealId;
     const source = state.get('warehouses', SeedWarehouseId.SUPPLIER_2_WAREHOUSE_1);
@@ -447,7 +495,7 @@ it('leaves ambiguous links unresolved, uses exact closed history and then the el
     preferredCarrierOrganizationId: SeedOrganizationId.CARRIER_1,
     supplierOrganizationId: alternateSupplierId, supplierSource: ReplenishmentSupplierSource.LAST_SUCCESSFUL_DEAL,
   });
-  await savePolicy(historical, 1n, { preferredSupplierOrganizationId: SUPPLIER });
+  await savePolicy(historical, 4n, { preferredSupplierOrganizationId: SUPPLIER });
   expect((await proposalClient(historical).getReplenishmentProposal(KEY, DIRECTOR)).proposal?.offer).toMatchObject({
     preferredCarrierOrganizationId: '',
     supplierOrganizationId: SUPPLIER, supplierSource: ReplenishmentSupplierSource.PREFERRED,
@@ -458,7 +506,7 @@ it('leaves ambiguous links unresolved, uses exact closed history and then the el
   expect((await proposalClient(fallback).getReplenishmentProposal(KEY, DIRECTOR)).proposal?.offer).toMatchObject({
     supplierOrganizationId: alternateSupplierId, supplierSource: ReplenishmentSupplierSource.LAST_SUCCESSFUL_DEAL,
   });
-  await savePolicy(fallback, 2n, {});
+  await savePolicy(fallback, 5n, {});
   const bothBlocked = await changeWorld(world, (state) => {
     state.delete('deals', historicalDealId);
     const original = findSeedListing(state);

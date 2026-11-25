@@ -1,5 +1,11 @@
+import type { ListShowcaseListingsResponse } from '@skladburg/contracts/catalog/v1/showcase';
+
 import { create } from '@bufbuild/protobuf';
-import { OrganizationSchema } from '@skladburg/contracts/organization/v1/organization';
+import { ErrorCode } from '@skladburg/contracts/common/v1/error';
+import {
+  OrganizationSchema,
+  ProfileKind,
+} from '@skladburg/contracts/organization/v1/organization';
 import {
   describe,
   expect,
@@ -12,7 +18,12 @@ import {
   SeedOrganizationId,
   SeedSphereId,
 } from '../../../seed/index';
-import { createModuleHarness } from '../../testing/moduleHarness';
+import { setTestProfileRating } from '../../reputation/testing/profileRatingFixture';
+import {
+  captureError,
+  createModuleHarness,
+  readErrorDetail,
+} from '../../testing/moduleHarness';
 import {
   GTIN_ONE,
   listFullShowcase,
@@ -182,5 +193,39 @@ describe('order and pages of the showcase list', () => {
     expect(firstPage.page?.nextPageToken).toBe(expectedIds[1]);
     expect(secondPage.listings.map(item => item.id)).toEqual(expectedIds.slice(2));
     expect(secondPage.page?.nextPageToken).toBe('');
+  });
+
+  it('ranks a rated supplier before unrated suppliers and keeps the explicit name order available', async () => {
+    const harness = createModuleHarness();
+    const [first, second, third] = await createSortedTriple(harness);
+    await harness.runtime.command((transaction) => {
+      setTestProfileRating(transaction, SeedOrganizationId.SUPPLIER_1, ProfileKind.SUPPLIER, 0);
+      setTestProfileRating(transaction, SeedOrganizationId.SUPPLIER_2, ProfileKind.CARRIER, 10_000);
+    });
+    const ranked = await harness.catalogShowcase.listShowcaseListings({ query: 'порядок-тест', rankByRating: true }, CUSTOMER_CALL);
+    expect(ranked.listings.map(item => [item.id, item.supplier?.ratingBasisPoints]))
+      .toEqual([[second, 0], [third, 0], [first, undefined]]);
+    const byName = await harness.catalogShowcase.listShowcaseListings({ query: 'порядок-тест', rankByRating: false }, CUSTOMER_CALL);
+    expect(byName.listings.map(item => item.id)).toEqual([first, second, third]);
+  });
+
+  it('rejects a ranked continuation when the order changes between pages', async () => {
+    const harness = createModuleHarness();
+    const [first, second, third] = await createSortedTriple(harness);
+    const request = { query: 'порядок-тест', rankByRating: true };
+    const read = (pageToken = ''): Promise<ListShowcaseListingsResponse> => harness.catalogShowcase.listShowcaseListings(
+      { ...request, page: { pageSize: 1, pageToken } }, CUSTOMER_CALL,
+    );
+    const initial = await read();
+    const nextToken = initial.page?.nextPageToken ?? '';
+    expect(initial.listings.map(item => item.id)).toEqual([first]);
+    expect((await read(nextToken)).listings.map(item => item.id)).toEqual([second]);
+    await harness.runtime.command((transaction) => {
+      setTestProfileRating(transaction, SeedOrganizationId.SUPPLIER_1, ProfileKind.SUPPLIER, 8000);
+    });
+    expect(readErrorDetail(await captureError(read(nextToken)))).toMatchObject({ code: ErrorCode.VALIDATION_FAILED });
+    const replacement = await read();
+    expect(replacement.listings.map(item => item.id)).toEqual([second]);
+    expect((await read(replacement.page?.nextPageToken)).listings.map(item => item.id)).toEqual([third]);
   });
 });

@@ -58,6 +58,7 @@ export interface ShowcaseProjectionInputValue {
   listingPrice: ListingPrice;
   product: Product;
   quantity: bigint;
+  ratingBasisPoints: number | undefined;
   supplier: Organization;
   terms: SalesTerms;
   warehouses: ReadonlyMap<string, Warehouse>;
@@ -141,6 +142,7 @@ export const projectShowcaseListing = (read: IStateReader, input: ShowcaseProjec
       logo: cloneOrganizationLogo(supplier),
       name: supplier.name,
       organizationId: supplier.id,
+      ratingBasisPoints: input.ratingBasisPoints,
       verificationLevel,
     }),
     tiers: listingPrice.tiers.map(tier => clone(PriceTierSchema, tier)),

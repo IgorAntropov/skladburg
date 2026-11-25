@@ -25,7 +25,10 @@ import type { IModuleRuntime } from '../../moduleRuntime';
 import type { ShowcaseDestinationValue } from './showcaseDestination';
 import type { ISupplierRecords } from './supplierRecords';
 
-import { ListingPublication } from '../../../state/index';
+import {
+  compareIds,
+  ListingPublication,
+} from '../../../state/index';
 import {
   collectSphereSubtreeIds,
   isShowcaseListingVisible,
@@ -49,6 +52,8 @@ interface ShowcasePairValue {
   product: Product;
   supplier: Organization;
 }
+
+const listingId = (pair: ShowcasePairValue): string => pair.listing.id;
 
 const isListingMatchingFilter = (listing: Listing, filter: ShowcaseFilterValue): boolean =>
   (filter.supplierOrganizationId === '' || listing.tenantId === filter.supplierOrganizationId)
@@ -107,11 +112,13 @@ export const createCatalogShowcaseService = (runtime: IModuleRuntime): ServiceIm
     destination: ShowcaseDestinationValue,
     records: ISupplierRecords,
     availability: readonly WarehouseAvailability[] | undefined,
+    ratingBasisPoints: number | undefined,
   ): ShowcaseListing => projectShowcaseListing(read, {
     ...pair,
     availability,
     destination,
     quantity,
+    ratingBasisPoints,
     terms: records.getSalesTerms(pair.listing.tenantId),
     warehouses: records.getWarehouses(pair.listing.tenantId),
     worldTimeMs: getWorldTimeMs(),
@@ -142,10 +149,11 @@ export const createCatalogShowcaseService = (runtime: IModuleRuntime): ServiceIm
         throw errors.validationFailed(violations);
       }
 
-      const availabilityFor = await loadAvailability();
+      const [availabilityFor, { createSupplierRatingReader }] = await Promise.all([loadAvailability(), import('./showcaseRanking')]);
       const quantity = isMinimumRequested ? minOrderQuantity : request.quantity;
+      const ratingBasisPoints = createSupplierRatingReader(read)(pair.supplier.id);
       return create(GetShowcaseListingResponseSchema, {
-        listing: project(pair, quantity, destination, records, availabilityFor?.(pair.listing)),
+        listing: project(pair, quantity, destination, records, availabilityFor?.(pair.listing), ratingBasisPoints),
       });
     },
     listShowcaseListings: async (request, context) => {
@@ -158,18 +166,35 @@ export const createCatalogShowcaseService = (runtime: IModuleRuntime): ServiceIm
         sphereIds: request.sphereId === '' ? undefined : collectSphereSubtreeIds(read.list('spheres'), request.sphereId),
         supplierOrganizationId: request.supplierOrganizationId,
       };
+      const { rankByRating } = request;
+      const [availabilityFor, ranking] = await Promise.all([
+        loadAvailability(),
+        rankByRating === undefined ? undefined : import('./showcaseRanking'),
+      ]);
+      const readScore = ranking?.createSupplierRatingReader(read);
       const pairs = read.listBy('listings', 'publication', ListingPublication.PUBLISHED)
         .flatMap((listing) => {
           const pair = isListingMatchingFilter(listing, filter) ? readVisiblePair(listing, viewer, destination, records) : undefined;
 
           return pair !== undefined && isPairMatchingQuery(pair, filter.query) ? [pair] : [];
         })
-        .sort((current, prev) => compareProductsByName(current.product, prev.product));
-      const { items, page } = paginate(pairs, pair => pair.listing.id, request.page, errors);
+        .sort((current, prev) => {
+          const byRating = rankByRating === true && ranking !== undefined
+            ? ranking.compareProfileRatings(readScore?.(current.supplier.id), readScore?.(prev.supplier.id))
+            : 0;
+          return byRating || compareProductsByName(current.product, prev.product) || compareIds(current.listing.id, prev.listing.id);
+        });
+      const scope = [
+        caller.organizationId, rankByRating, request.query, request.sphereId, request.supplierOrganizationId, request.toWarehouseId,
+      ];
+      const { items, page } = ranking === undefined
+        ? paginate(pairs, listingId, request.page, errors)
+        : ranking.paginateOrdered(pairs, listingId, scope, request.page, errors);
 
-      const availabilityFor = await loadAvailability();
       return create(ListShowcaseListingsResponseSchema, {
-        listings: items.map(pair => project(pair, pair.listing.minOrderQuantity, destination, records, availabilityFor?.(pair.listing))),
+        listings: items.map(pair => project(
+          pair, pair.listing.minOrderQuantity, destination, records, availabilityFor?.(pair.listing), readScore?.(pair.supplier.id),
+        )),
         page,
       });
     },

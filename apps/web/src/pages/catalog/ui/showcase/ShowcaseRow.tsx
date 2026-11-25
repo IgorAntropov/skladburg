@@ -18,6 +18,7 @@ import { formatMoney } from '@/shared/lib/money';
 import { resolveScrollBehavior } from '@/shared/lib/scroll';
 import { AddressLink } from '@/shared/routing';
 
+import { showcaseOrderMessages } from '../../i18n/showcaseOrderRu';
 import { formatEtaDate } from '../../lib/formatEtaDate';
 import { formatListingQuantity } from '../../lib/formatListingQuantity';
 import { useCatalogTexts } from '../../model/useCatalogTexts';
@@ -38,11 +39,16 @@ interface ShowcaseRowProps {
 }
 
 export const ShowcaseRow = ({ isSelected, listing }: ShowcaseRowProps): ReactElement => {
-  const { formatCalendarDate, locale } = useI18n();
+  const { createSectionTranslator, formatCalendarDate, formatNumber, locale } = useI18n();
   const { listingT } = useCatalogTexts();
+  const orderText = createSectionTranslator(showcaseOrderMessages);
   const linkRef = useRef<HTMLAnchorElement>(null);
 
   const { priceUnit, supplier } = listing;
+  const score = supplier?.ratingBasisPoints;
+  const ratingText = score === undefined
+    ? undefined
+    : orderText('catalog.showcaseOrder.score', { score: formatNumber(score / 100, { maximumFractionDigits: 2 }) });
   const [quote] = listing.quotes;
   const unitPrice = quote?.unitPrice ?? listing.tiers[0]?.price;
   const availability = pickOfferAvailability(listing);
@@ -82,6 +88,11 @@ export const ShowcaseRow = ({ isSelected, listing }: ShowcaseRowProps): ReactEle
             <span className="truncate text-sm leading-5 text-on-panel-muted" translate="no">{supplier?.name}</span>
             <VerificationBadge isCompact level={supplier?.verificationLevel ?? 0} />
           </span>
+          {ratingText !== undefined && (
+            <span className="text-sm leading-5 text-on-panel-muted" data-testid="showcase-supplier-rating">
+              {ratingText}
+            </span>
+          )}
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
             {unitPriceText !== undefined && (
               <span className="text-base leading-6 font-medium whitespace-nowrap tabular-nums">

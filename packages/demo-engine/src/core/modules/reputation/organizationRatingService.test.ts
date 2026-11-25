@@ -52,7 +52,7 @@ const CUSTOMER = callAs(SeedUserId.ADMIN_1, CUSTOMER_ID);
 const STOREKEEPER = callAs(SeedUserId.STOREKEEPER_1, CUSTOMER_ID);
 const UNVERIFIED_ID = SeedOrganizationId.SUPPLIER_5;
 const UNVERIFIED = callAs(SeedUserId.ADMIN_9, UNVERIFIED_ID);
-const DEAL_IDS = [1, 2, 3].map(number => `9400000${String(number)}-0000-4000-8000-000000000000`);
+const DEAL_IDS = [1, 2, 3, 4].map(number => `9400000${String(number)}-0000-4000-8000-000000000000`);
 const PREVIOUS_REVIEW_ID = '96000001-0000-4000-8000-000000000000';
 
 it('migrates rating facts and atomically projects changes from reviews across restarts', async () => {
@@ -103,7 +103,7 @@ it('migrates rating facts and atomically projects changes from reviews across re
   }).kind).toBe('subscribed');
 
   expect(await client.getOrganizationRating({ organizationId }, CUSTOMER)).toMatchObject({
-    profiles: [{ closedDealCount: 3, role: ProfileKind.SUPPLIER, scoreBasisPoints: 10_000, verificationLevel: 4 }],
+    profiles: [{ closedDealCount: 4, role: ProfileKind.SUPPLIER, scoreBasisPoints: 10_000, verificationLevel: 4 }],
   });
   expect((await storage.load())?.collections.dealReviews.has(PREVIOUS_REVIEW_ID)).toBe(true);
   const customerRating = await client.getOrganizationRating({ organizationId: CUSTOMER_ID }, SUPPLIER);
@@ -125,10 +125,11 @@ it('migrates rating facts and atomically projects changes from reviews across re
   });
 
   for (const [index, dealId] of DEAL_IDS.entries()) {
+    const stars = index === 3 ? 5 : 1;
     const review = create(ReputationService.method.createDealReview.input, {
       dealId,
       idempotencyKey: `9500000${String(index + 1)}-0000-4000-8000-000000000000`,
-      ratings: { value: { case: 'supplier', value: { documents: 1, quality: 1, timeliness: 1 } } },
+      ratings: { value: { case: 'supplier', value: { documents: stars, quality: stars, timeliness: stars } } },
       targetOrganizationId: organizationId,
     });
     if (index === 0) {
@@ -138,22 +139,24 @@ it('migrates rating facts and atomically projects changes from reviews across re
     }
     const saved = await reviews.createDealReview(review, CUSTOMER);
     expect(await reviews.createDealReview(review, CUSTOMER)).toEqual(saved);
-    expect(marketEvents).toHaveLength(index < 2 ? 0 : 1);
+    expect(marketEvents).toHaveLength(Math.max(0, index - 1));
   }
 
   const { profiles } = await client.getOrganizationRating({ organizationId }, CUSTOMER);
-  expect(profiles).toMatchObject([{ scoreBasisPoints: 4444, verificationLevel: 3 }]);
-  expect(marketEvents.map(event => event.payload)).toMatchObject([{ case: 'organizationRatingChanged', value: {} }]);
+  expect(profiles).toMatchObject([{ scoreBasisPoints: 5833, verificationLevel: 3 }]);
+  expect(marketEvents.map(event => event.payload)).toMatchObject([
+    { case: 'organizationRatingChanged', value: {} }, { case: 'organizationRatingChanged', value: {} },
+  ]);
   expect(await showcase.listOrganizationShowcases({ minVerificationLevel: 4 }, CUSTOMER)).toMatchObject({ organizations: [] });
   const { changes, page } = await client.listOrganizationRatingChanges({ page: { pageSize: 1 } }, SUPPLIER);
   expect(changes).toMatchObject([{
-    previousScoreBasisPoints: 10_000, previousVerificationLevel: 4, reason: RatingChangeReason.REVIEW_PUBLISHED,
-    scoreBasisPoints: 4444, verificationLevel: 3,
+    previousScoreBasisPoints: 4444, previousVerificationLevel: 3, reason: RatingChangeReason.REVIEW_PUBLISHED,
+    scoreBasisPoints: 5833, verificationLevel: 3,
   }]);
   expect(page?.nextPageToken).toBeTruthy();
-  expect((await client.listOrganizationRatingChanges({}, SUPPLIER)).changes).toHaveLength(4);
+  expect((await client.listOrganizationRatingChanges({}, SUPPLIER)).changes).toHaveLength(5);
   const restored = await createTestEngine({ storage });
   const restoredClient = createClient(OrganizationRatingService, createEngineTransport(restored.engine, true));
   expect((await restoredClient.getOrganizationRating({ organizationId }, CUSTOMER)).profiles).toEqual(profiles);
-  expect((await restoredClient.listOrganizationRatingChanges({}, SUPPLIER)).changes).toHaveLength(4);
+  expect((await restoredClient.listOrganizationRatingChanges({}, SUPPLIER)).changes).toHaveLength(5);
 });

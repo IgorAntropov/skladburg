@@ -27,6 +27,7 @@ import {
   ReplenishmentProposalService,
   ReplenishmentProposalState,
 } from '@skladburg/contracts/wms/v1/replenishment_proposal';
+import { deepStrictEqual } from 'node:assert/strict';
 import {
   expect,
   it,
@@ -37,9 +38,12 @@ import type {
   IDemoEngine,
 } from '../../engine/engineTypes';
 import type { SpyStorageValue } from '../../engine/testing/engineHarness';
-import type { IStateTransaction } from '../../state/index';
+import type { IModuleRuntime } from '../moduleRuntime';
 
-import { createEngine } from '../../engine/createEngine';
+import {
+  createEngine,
+  createEngineWithTasks,
+} from '../../engine/createEngine';
 import {
   createEngineTransport,
   createFakeRealTime,
@@ -50,8 +54,9 @@ import {
   SeedUserId,
   SeedWarehouseId,
 } from '../../seed/seedIds';
+import { createSeedSnapshotWithTopology } from '../../seed/seedSnapshotWithTopology';
+import { seedWarehouseStockForecast } from '../../seed/seedWarehouseStockForecast';
 import { WAREHOUSE_STOCK_FORECAST_DEMO } from '../../seed/warehouseStockForecastDemo';
-import { createEngineState } from '../../state/index';
 import { nextUuid } from '../catalog/testing/catalogFixtures';
 import { rub } from '../deals/dealRules';
 import {
@@ -74,10 +79,10 @@ interface ApprovalWorldValue {
   storage: SpyStorageValue;
 }
 
-const openApprovalWorld = async (): Promise<ApprovalWorldValue> => {
+const openApprovalWorld = async (openEngine: typeof createEngine = createEngine): Promise<ApprovalWorldValue> => {
   const storage = createSpyStorage();
   const options = { epoch: 'approval', isDemoWarehouseEnabled: true, realTime: createFakeRealTime(), storage };
-  const engine = await createEngine(options);
+  const engine = await openEngine(options);
   const policies = createClient(ReplenishmentPolicyService, createEngineTransport(engine, true));
   await policies.saveReplenishmentPolicy({ ...PAIR, expectedVersion: 0n, idempotencyKey: nextUuid(),
     settings: { safetyStockDays: 1, targetStockDays: 6 } }, DIRECTOR);
@@ -100,17 +105,6 @@ const readToken = async (engine: IDemoEngine): Promise<string> => {
     throw new Error('Expected a ready proposal');
   }
   return proposal.calculationToken;
-};
-
-const changeWorld = async (world: ApprovalWorldValue, change: (transaction: IStateTransaction) => void): Promise<IDemoEngine> => {
-  const stored = await world.storage.load();
-  if (stored === undefined) {
-    throw new Error('Expected the persisted approval world');
-  }
-  const state = createEngineState(stored);
-  state.transact(stored.meta.worldTimeMs, change, () => stored.meta).apply();
-  await world.storage.replaceAll(state.toSnapshot(stored.meta));
-  return createEngine(world.options);
 };
 
 it('submits once across tabs and reopens the same normal deal using the accepted token', async () => {
@@ -190,11 +184,20 @@ it('rejects changed terms or totals and starts a new calculation only after the 
 });
 
 it('enforces both amount limits again before replay and hides the pending deal ID without deal view', async () => {
-  const world = await openApprovalWorld();
-  const request = requestFor(await readToken(world.engine));
+  let runtime: IModuleRuntime | undefined;
+  const { engine, storage } = await openApprovalWorld(options => createEngineWithTasks(options, (current) => {
+    runtime = current;
+    return [];
+  }, async seed => seedWarehouseStockForecast(await createSeedSnapshotWithTopology(seed))));
+  if (runtime === undefined) {
+    throw new Error('Missing module runtime');
+  }
+  const { command } = runtime;
+  const client = proposals(engine);
+  const request = requestFor(await readToken(engine));
   const [userId, membershipId, baseRoleId, autoRoleId, dealRoleId] = [nextUuid(), nextUuid(), nextUuid(), nextUuid(), nextUuid()] as const;
   const caller = callAs(userId, tenantId);
-  const editGrants = (autoLimit: bigint, goodsLimit: bigint, permissions: string[]): Promise<IDemoEngine> => changeWorld(world, (state) => {
+  const editGrants = (autoLimit: bigint, goodsLimit: bigint, permissions: string[]): Promise<void> => command((state) => {
     state.put('users', create(UserSchema, { displayName: 'Тестовый закупщик', id: userId }));
     state.put('roles', create(RoleSchema, { id: baseRoleId, permissions, tenantId }));
     state.put('roles', create(RoleSchema, { id: autoRoleId, permissions: ['auto_order_approve'], tenantId }));
@@ -214,31 +217,31 @@ it('enforces both amount limits again before replay and hides the pending deal I
     [total - 1n, goods, 'auto_order_approve', total],
     [total, goods - 1n, 'deal_approve', goods],
   ] as const) {
-    const started = await editGrants(autoLimit, goodsLimit, base);
-    const before = await world.storage.load();
-    const error = await captureError(proposals(started).approveReplenishmentProposal(request, caller));
+    await editGrants(autoLimit, goodsLimit, base);
+    const before = await storage.load();
+    const error = await captureError(client.approveReplenishmentProposal(request, caller));
     expect(readErrorDetail(error)).toMatchObject({
       code: ErrorCode.LIMIT_EXCEEDED,
       params: { case: 'limitExceeded', value: { permission, requested: rub(requested) } },
     });
-    expect(await world.storage.load()).toEqual(before);
+    deepStrictEqual(await storage.load(), before);
   }
-  const allowed = await editGrants(total, goods, base);
-  const approved = await proposals(allowed).approveReplenishmentProposal(request, caller);
-  const lowerGoods = await editGrants(total, goods - 1n, base);
-  const blockedReplay = await captureError(proposals(lowerGoods).approveReplenishmentProposal(request, caller));
+  await editGrants(total, goods, base);
+  const approved = await client.approveReplenishmentProposal(request, caller);
+  await editGrants(total, goods - 1n, base);
+  const blockedReplay = await captureError(client.approveReplenishmentProposal(request, caller));
   expect(readErrorDetail(blockedReplay)).toMatchObject({
     code: ErrorCode.LIMIT_EXCEEDED, params: { case: 'limitExceeded', value: { permission: 'deal_approve' } },
   });
-  const missingDealView = await editGrants(total, goods, base.filter(permission => permission !== 'deal_view'));
-  const read = (await proposals(missingDealView).getReplenishmentProposal(PAIR, caller)).proposal;
+  await editGrants(total, goods, base.filter(permission => permission !== 'deal_view'));
+  const read = (await client.getReplenishmentProposal(PAIR, caller)).proposal;
   expect(read?.state).toBe(ReplenishmentProposalState.ORDER_PENDING);
   expect(read?.activeDealId).toBeUndefined();
   expect(read?.approvalMode).toBe(ReplenishmentApprovalMode.UNSPECIFIED);
-  const denied = await captureError(proposals(missingDealView).approveReplenishmentProposal(request, caller));
+  const denied = await captureError(client.approveReplenishmentProposal(request, caller));
   expect(readErrorDetail(denied)).toMatchObject({ code: ErrorCode.PERMISSION_DENIED,
     params: { case: 'permissionDenied', value: { permission: 'deal_view' } } });
-  expect((await proposals(missingDealView).getReplenishmentProposal(PAIR, DIRECTOR)).proposal?.activeDealId).toBe(approved.dealId);
+  expect((await client.getReplenishmentProposal(PAIR, DIRECTOR)).proposal?.activeDealId).toBe(approved.dealId);
 });
 
 it('keeps the deal, receipt, effects and retry atomic when writing them fails', async () => {

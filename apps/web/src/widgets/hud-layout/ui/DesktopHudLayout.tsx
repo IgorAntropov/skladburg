@@ -70,7 +70,7 @@ export const DesktopHudLayout = ({
           <HudZone
             className={cn(HUD_INTERACTIVE_CLASS_NAME, HUD_DESKTOP_PANEL_ZONE_CLASS_NAME)}
             label={t('hud.panel.label')}
-
+            solid
           >
             {panel}
           </HudZone>

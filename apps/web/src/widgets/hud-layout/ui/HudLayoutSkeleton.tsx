@@ -60,6 +60,7 @@ interface SkeletonZoneProps {
   children: ReactNode;
   className?: string | undefined;
   padding?: HudZonePaddingValue | undefined;
+  solid?: boolean | undefined;
 }
 
 interface SkeletonZonesProps {
@@ -96,9 +97,10 @@ const SkeletonZone = ({
   children,
   className,
   padding = 'zone',
+  solid,
 }: SkeletonZoneProps): ReactElement => {
   return (
-    <Panel className={cn(HUD_ZONE_CLASS_NAME, HUD_ZONE_PADDING_CLASS_NAMES[padding], ZONE_CLASS_NAME, className)}>
+    <Panel className={cn(HUD_ZONE_CLASS_NAME, HUD_ZONE_PADDING_CLASS_NAMES[padding], ZONE_CLASS_NAME, className)} solid={solid}>
       {children}
     </Panel>
   );
@@ -211,7 +213,7 @@ const DesktopSkeletonZones = ({ zones }: SkeletonZonesProps): ReactElement => {
       )}
       {zones.hasPanel && (
         <div className={HUD_DESKTOP_CENTER_COLUMN_CLASS_NAME}>
-          <SkeletonZone className={HUD_DESKTOP_PANEL_ZONE_CLASS_NAME}>
+          <SkeletonZone className={HUD_DESKTOP_PANEL_ZONE_CLASS_NAME} solid>
             <PanelSkeleton />
           </SkeletonZone>
         </div>
@@ -274,7 +276,7 @@ const TabletSkeletonZones = ({ zones }: SkeletonZonesProps): ReactElement => {
       )}
       <div className={HUD_TABLET_MAIN_CLASS_NAME}>
         {zones.hasPanel && (
-          <SkeletonZone className={HUD_TABLET_PANEL_ZONE_CLASS_NAME}>
+          <SkeletonZone className={HUD_TABLET_PANEL_ZONE_CLASS_NAME} solid>
             <PanelSkeleton />
           </SkeletonZone>
         )}
@@ -297,7 +299,7 @@ const PhoneSkeletonZones = ({ zones }: SkeletonZonesProps): ReactElement => {
         </SkeletonZone>
       )}
       {isPanelMain && (
-        <SkeletonZone className={HUD_PHONE_MAIN_CLASS_NAME}>
+        <SkeletonZone className={HUD_PHONE_MAIN_CLASS_NAME} solid>
           <PanelSkeleton />
         </SkeletonZone>
       )}

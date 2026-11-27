@@ -23,7 +23,7 @@ const GRAPHICS_ROW_CLASS_NAME = [
   'grid grid-cols-5 gap-1',
   '[&>[role=menuitemradio]]:border [&>[role=menuitemradio]]:border-transparent',
   '[&>[role=menuitemradio][aria-checked=true]]:border-indicator',
-  '[&>[role=menuitemradio][aria-checked=true]:not([data-highlighted])]:bg-hover',
+  '[&>[role=menuitemradio][aria-checked=true]:not([data-highlighted]):not(:active)]:bg-hover',
   '[&>[role=menuitemradio]]:flex-col [&>[role=menuitemradio]]:justify-center [&>[role=menuitemradio]]:gap-1',
   '[&>[role=menuitemradio]]:min-w-0 [&>[role=menuitemradio]]:px-0.5',
 ].join(' ');

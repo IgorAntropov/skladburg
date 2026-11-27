@@ -23,9 +23,12 @@ const LINK_SIZE_CLASS_NAMES: Readonly<Record<ButtonSizeValue, string>> = {
   md: 'min-h-11 text-sm',
 };
 
+const BUTTON_HOVER_BACKGROUND_CLASS_NAME = 'enabled:not-aria-disabled:not-aria-expanded:not-active:hover:bg-hover';
+
 const GHOST_CLASS_NAME = [
   'border-transparent bg-transparent text-link',
-  'enabled:not-aria-disabled:hover:bg-hover enabled:not-aria-disabled:hover:text-on-panel',
+  BUTTON_HOVER_BACKGROUND_CLASS_NAME,
+  'enabled:not-aria-disabled:hover:text-on-panel',
   'enabled:not-aria-disabled:active:bg-line enabled:not-aria-disabled:active:text-on-panel',
   'aria-expanded:bg-line aria-expanded:text-on-panel',
   'disabled:text-on-panel-muted aria-disabled:not-aria-busy:text-on-panel-muted',
@@ -36,7 +39,7 @@ const BUTTON_VARIANT_CLASS_NAMES: Readonly<Record<ButtonVariantValue, string>> =
   link: cn(GHOST_CLASS_NAME, '-mx-1 px-1 underline underline-offset-2'),
   neutral: [
     'border-transparent bg-transparent text-on-panel',
-    'enabled:not-aria-disabled:hover:bg-hover',
+    BUTTON_HOVER_BACKGROUND_CLASS_NAME,
     'enabled:not-aria-disabled:active:bg-line',
     'aria-expanded:bg-line',
     'disabled:text-on-panel-muted aria-disabled:not-aria-busy:text-on-panel-muted',
@@ -49,7 +52,8 @@ const BUTTON_VARIANT_CLASS_NAMES: Readonly<Record<ButtonVariantValue, string>> =
   ].join(' '),
   secondary: [
     'border-line-strong bg-transparent text-link',
-    'enabled:not-aria-disabled:hover:border-on-panel-muted enabled:not-aria-disabled:hover:bg-hover',
+    'enabled:not-aria-disabled:hover:border-on-panel-muted',
+    BUTTON_HOVER_BACKGROUND_CLASS_NAME,
     'enabled:not-aria-disabled:hover:text-on-panel',
     'enabled:not-aria-disabled:active:bg-line enabled:not-aria-disabled:active:text-on-panel',
     'aria-expanded:bg-line aria-expanded:text-on-panel',

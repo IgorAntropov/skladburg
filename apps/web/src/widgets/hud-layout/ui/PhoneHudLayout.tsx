@@ -62,7 +62,7 @@ export const PhoneHudLayout = ({
         </HudZone>
       )}
       {isPanelMain && (
-        <HudZone className={mainZoneClassName} hidden={isCollapsed} label={t('hud.panel.label')}>{panel}</HudZone>
+        <HudZone className={mainZoneClassName} hidden={isCollapsed} label={t('hud.panel.label')} solid>{panel}</HudZone>
       )}
       {isInspectorOpen && (
         <InspectorSheet canCollapse={canCollapse} isInitiallyCollapsed={isCollapsed} key={inspectorKey}>

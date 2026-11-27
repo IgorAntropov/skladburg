@@ -12,8 +12,9 @@ export const DROPDOWN_MENU_CONTENT_WIDTH_CLASS_NAMES = {
 } as const satisfies Record<'auto' | 'profile', string>;
 
 export const DROPDOWN_MENU_ITEM_CLASS_NAME = [
-  'flex min-h-11 cursor-default items-center gap-2 rounded-control px-3 py-2 text-base outline-none select-none',
-  'data-highlighted:bg-line focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus',
+  'flex min-h-11 cursor-default items-center gap-2 rounded-control px-3 py-2 text-base outline-hidden select-none',
+  'data-highlighted:not-active:bg-hover active:bg-line',
+  'focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-focus focus-visible:outline-solid',
   'data-disabled:pointer-events-none data-disabled:text-on-panel-muted',
 ].join(' ');
 

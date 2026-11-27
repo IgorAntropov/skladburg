@@ -65,10 +65,8 @@ export { ProfileResetConfirmLayer } from './ProfileResetConfirmLayer';
 
 const MENU_ITEM_SELECTOR = '[role^="menuitem"]';
 
-const MENU_ROOT_CLASS_NAME = [
-  'flex max-h-[calc(var(--radix-dropdown-menu-content-available-height)-0.875rem)] flex-col overflow-y-auto overscroll-contain',
-  '[&_[role^=menuitem]:active:not([data-disabled])]:bg-on-panel/20!',
-].join(' ');
+const MENU_ROOT_CLASS_NAME
+  = 'flex max-h-[calc(var(--radix-dropdown-menu-content-available-height)-0.875rem)] flex-col overflow-y-auto overscroll-contain';
 
 const MENU_FIXED_PART_CLASS_NAME = 'shrink-0';
 

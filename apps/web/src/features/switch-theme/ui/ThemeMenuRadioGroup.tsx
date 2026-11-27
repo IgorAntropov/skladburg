@@ -15,7 +15,7 @@ const THEME_ROW_CLASS_NAME = [
   'grid grid-cols-3 gap-1.5',
   '[&>[role=menuitemradio]]:border [&>[role=menuitemradio]]:border-transparent',
   '[&>[role=menuitemradio][aria-checked=true]]:border-indicator',
-  '[&>[role=menuitemradio][aria-checked=true]:not([data-highlighted])]:bg-hover',
+  '[&>[role=menuitemradio][aria-checked=true]:not([data-highlighted]):not(:active)]:bg-hover',
   '[&>[role=menuitemradio]]:flex-col [&>[role=menuitemradio]]:justify-center [&>[role=menuitemradio]]:gap-1',
   '[&>[role=menuitemradio]]:px-1',
 ].join(' ');

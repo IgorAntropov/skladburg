@@ -117,7 +117,7 @@ export const TabletHudLayout = ({
       )}
       <div className={HUD_TABLET_MAIN_CLASS_NAME}>
         {isPanelShown && (
-          <HudZone className={PANEL_ZONE_CLASS_NAME} label={t('hud.panel.label')}>{panel}</HudZone>
+          <HudZone className={PANEL_ZONE_CLASS_NAME} label={t('hud.panel.label')} solid>{panel}</HudZone>
         )}
         <HudFreeArea className={HUD_TABLET_FREE_AREA_CLASS_NAME} ref={freeAreaRef} />
         {isSceneControlsShown && (

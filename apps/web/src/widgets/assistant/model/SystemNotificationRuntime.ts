@@ -4,6 +4,7 @@ import type { UseQueryResult } from '@tanstack/react-query';
 import {
   useEffect,
   useEffectEvent,
+  useSyncExternalStore,
 } from 'react';
 
 import type { ActingContextValue } from '@/shared/api';
@@ -11,15 +12,22 @@ import type { I18nSnapshotValue } from '@/shared/i18n';
 
 import { resolveNotificationLinks } from '@/entities/notification';
 import {
+  armNotificationSound,
+  isNotificationSoundReady,
+  notificationSoundPreferenceKey,
+  playNotificationSound,
   readNotificationIntent,
   readNotificationMessage,
   readSystemNotificationSince,
+  sendNotificationSound,
   sendSystemNotification,
+  subscribeSystemNotificationPreference,
   SYSTEM_NOTIFICATION_PARAMETER,
   systemNotificationCatalog,
   systemNotificationPreferenceKey,
 } from '@/features/system-notifications';
 import {
+  useActingContext,
   useDemoControl,
   useReadActingContext,
 } from '@/shared/api';
@@ -39,18 +47,22 @@ interface DeliveryOptionsValue {
   title: string;
 }
 
-export const deliverSystemNotification = ({
+export const deliverPostedNotification = async ({
   context, createSectionTranslator, id, isCurrent, postedAtMs, title,
 }: DeliveryOptionsValue): Promise<void> => {
-  const key = systemNotificationPreferenceKey(context);
+  const systemKey = systemNotificationPreferenceKey(context);
+  const soundKey = notificationSoundPreferenceKey(context);
   const t = createSectionTranslator(systemNotificationCatalog);
 
-  const isEligible = (): boolean => {
+  const isEligible = (key: string | undefined): boolean => {
     const since = readSystemNotificationSince(key);
     return isCurrent() && since !== undefined && since < postedAtMs;
   };
 
-  return sendSystemNotification({ body: t('systemNotification.body'), id, isEligible, title });
+  await Promise.all([
+    sendSystemNotification({ body: t('systemNotification.body'), id, isEligible: () => isEligible(systemKey), title }),
+    sendNotificationSound({ id, isEligible: () => isEligible(soundKey) && isNotificationSoundReady(), play: playNotificationSound }),
+  ]);
 };
 
 interface SystemNotificationNavigationProps {
@@ -60,9 +72,13 @@ interface SystemNotificationNavigationProps {
 
 export const SystemNotificationNavigation = ({ onOpenCenter, refetch }: SystemNotificationNavigationProps): null => {
   const navigate = useNavigate();
+  const context = useActingContext();
   const readContext = useReadActingContext();
   const demoControl = useDemoControl();
   const openCenter = useEffectEvent(onOpenCenter);
+  const soundKey = notificationSoundPreferenceKey(context);
+  const isSoundEnabled = useSyncExternalStore(subscribeSystemNotificationPreference,
+    () => readSystemNotificationSince(soundKey) !== undefined);
 
   useEffect(() => {
     if (demoControl === undefined || !('serviceWorker' in navigator)) {
@@ -125,6 +141,26 @@ export const SystemNotificationNavigation = ({ onOpenCenter, refetch }: SystemNo
       navigator.serviceWorker.removeEventListener('message', handleMessage);
     };
   }, [demoControl, navigate, readContext, refetch]);
+
+  useEffect(() => {
+    if (!isSoundEnabled) {
+      return undefined;
+    }
+
+    const handleSoundActivation = (event: Event): void => {
+      if (!isNotificationSoundReady() && readContext() === context && readSystemNotificationSince(soundKey) !== undefined) {
+        armNotificationSound(event);
+      }
+    };
+
+    document.addEventListener('click', handleSoundActivation, true);
+    document.addEventListener('keydown', handleSoundActivation, true);
+
+    return () => {
+      document.removeEventListener('click', handleSoundActivation, true);
+      document.removeEventListener('keydown', handleSoundActivation, true);
+    };
+  }, [context, isSoundEnabled, readContext, soundKey]);
 
   return null;
 };

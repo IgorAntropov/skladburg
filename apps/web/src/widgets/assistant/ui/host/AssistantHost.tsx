@@ -66,7 +66,7 @@ export const AssistantHost = ({ canCallSupport, isPanelOpen, onOpenCenter }: Ass
 
     const isCurrent = (): boolean => !isReset && readContext() === context;
     void loadSystemNotifications()
-      .then(module => module.deliverSystemNotification({
+      .then(module => module.deliverPostedNotification({
         context,
         createSectionTranslator,
         id: notification.id,

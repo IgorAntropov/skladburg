@@ -40,7 +40,7 @@ export interface CreateWarehouseRobotValue {
   expectPanelOpen: () => Promise<void>;
   expectWarehouseCount: (count: number) => Promise<void>;
   fillAddress: (address?: string) => Promise<void>;
-  fillName: () => Promise<void>;
+  fillName: (name?: string) => Promise<void>;
   hoverButton: () => Promise<void>;
   openForm: () => Promise<void>;
   pressEnterInName: () => Promise<void>;
@@ -173,8 +173,8 @@ export const createCreateWarehouseRobot = (page: Page): CreateWarehouseRobotValu
     async fillAddress(address: string = NEW_WAREHOUSE.address): Promise<void> {
       await addressField.fill(address);
     },
-    async fillName(): Promise<void> {
-      await nameField.fill(NEW_WAREHOUSE.name);
+    async fillName(name: string = NEW_WAREHOUSE.name): Promise<void> {
+      await nameField.fill(name);
     },
     async hoverButton(): Promise<void> {
       await openButton.hover();

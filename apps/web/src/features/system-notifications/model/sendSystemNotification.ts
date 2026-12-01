@@ -1,7 +1,18 @@
 import {
+  NOTIFICATION_SOUND_POST,
   readNotificationIntent,
   SYSTEM_NOTIFICATION_POST,
 } from './systemNotificationProtocol';
+
+type NotificationDeliveryValue
+  = | { body: string; id: string; kind: typeof SYSTEM_NOTIFICATION_POST; title: string }
+    | { id: string; kind: typeof NOTIFICATION_SOUND_POST };
+
+interface SendNotificationSoundOptionsValue {
+  id: string;
+  isEligible: () => boolean;
+  play: () => boolean;
+}
 
 interface SendSystemNotificationOptionsValue {
   body: string;
@@ -13,8 +24,12 @@ interface SendSystemNotificationOptionsValue {
 const hasPermission = (): boolean => typeof Notification !== 'undefined' && Notification.permission === 'granted';
 const DELIVERY_TIMEOUT_MS = 6_000;
 
-export const sendSystemNotification = async ({ body, id, isEligible, title }: SendSystemNotificationOptionsValue): Promise<void> => {
-  if (!isEligible() || !hasPermission() || readNotificationIntent(id) === undefined) {
+const sendNotificationDelivery = async (
+  message: NotificationDeliveryValue,
+  isEligible: () => boolean,
+  play?: (() => boolean),
+): Promise<void> => {
+  if (!isEligible() || readNotificationIntent(message.id) === undefined) {
     return;
   }
 
@@ -22,12 +37,14 @@ export const sendSystemNotification = async ({ body, id, isEligible, title }: Se
     const registration = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration(import.meta.env.BASE_URL) : undefined;
 
     const active = registration?.active;
-    if (active === undefined || active === null || !isEligible() || !hasPermission()) {
+    if (active === undefined || active === null || !isEligible()) {
       return;
     }
 
     await new Promise<void>((resolve) => {
       const { port1, port2 } = new MessageChannel();
+      let isConfirmed = false;
+      let hasPlayed: boolean | undefined;
       const handleComplete = (): void => {
         clearTimeout(timeout);
         port1.close();
@@ -37,7 +54,12 @@ export const sendSystemNotification = async ({ body, id, isEligible, title }: Se
 
       port1.onmessage = ({ data }: MessageEvent<unknown>): void => {
         if (data === 'confirm') {
-          port1.postMessage(isEligible() && hasPermission());
+          isConfirmed = isEligible();
+          port1.postMessage(isConfirmed);
+        }
+        else if (data === 'play' && play !== undefined) {
+          hasPlayed ??= isConfirmed && isEligible() && play();
+          port1.postMessage(hasPlayed);
         }
         else if (data === 'complete') {
           handleComplete();
@@ -45,16 +67,24 @@ export const sendSystemNotification = async ({ body, id, isEligible, title }: Se
       };
 
       try {
-        active.postMessage({ body, id, kind: SYSTEM_NOTIFICATION_POST, title }, [port2]);
+        active.postMessage(message, [port2]);
       }
       catch (error) {
-        console.log('> sendSystemNotification -> handOff:', { error });
+        console.log('> sendNotificationDelivery -> handOff:', { error });
         port2.close();
         handleComplete();
       }
     });
   }
   catch (error) {
-    console.log('> sendSystemNotification -> postMessage:', { error });
+    console.log('> sendNotificationDelivery -> postMessage:', { error });
   }
+};
+
+export const sendSystemNotification = ({ body, id, isEligible, title }: SendSystemNotificationOptionsValue): Promise<void> => {
+  return sendNotificationDelivery({ body, id, kind: SYSTEM_NOTIFICATION_POST, title }, () => isEligible() && hasPermission());
+};
+
+export const sendNotificationSound = ({ id, isEligible, play }: SendNotificationSoundOptionsValue): Promise<void> => {
+  return sendNotificationDelivery({ id, kind: NOTIFICATION_SOUND_POST }, isEligible, play);
 };

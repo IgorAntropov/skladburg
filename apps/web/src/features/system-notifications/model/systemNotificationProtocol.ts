@@ -1,3 +1,4 @@
+export const NOTIFICATION_SOUND_POST = 'skladburg:notification:sound:v1';
 export const SYSTEM_NOTIFICATION_PARAMETER = 'systemNotification';
 export const SYSTEM_NOTIFICATION_POST = 'skladburg:notification:post:v1';
 const SYSTEM_NOTIFICATION_OPEN = 'skladburg:notification:open:v1';

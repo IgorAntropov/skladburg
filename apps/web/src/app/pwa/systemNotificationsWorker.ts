@@ -16,12 +16,6 @@ interface SystemNotificationClientValue {
   url: string;
 }
 
-interface SystemNotificationMessageValue {
-  body: string;
-  id: string;
-  title: string;
-}
-
 interface WorkerEventMapValue {
   message: {
     data: unknown;
@@ -35,6 +29,7 @@ interface WorkerEventMapValue {
 {
   const worker = globalThis as unknown as ISystemNotificationWorker;
   const postKind = 'skladburg:notification:post:v1';
+  const soundKind = 'skladburg:notification:sound:v1';
   const openKind = 'skladburg:notification:open:v1';
   const tagPrefix = 'skladburg:notification:';
   const noticeStore = 'shown';
@@ -44,6 +39,10 @@ interface WorkerEventMapValue {
   const deliveries = new Map<string, Promise<void>>();
   const scope = new URL(worker.registration.scope);
   const idPattern = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/iu;
+
+  type NotificationDeliveryValue
+    = | { body: string; id: string; kind: typeof postKind; title: string }
+      | { id: string; kind: typeof soundKind };
 
   const isId = (id: unknown): id is string => typeof id === 'string' && idPattern.test(id);
 
@@ -129,38 +128,70 @@ interface WorkerEventMapValue {
     }
   };
 
-  const requestConfirmation = (port: MessagePort): Promise<boolean> => new Promise((resolve) => {
-    const complete = (isConfirmed: boolean): void => {
+  const requestReply = (port: MessagePort, command: 'confirm' | 'play'): Promise<boolean | undefined> => new Promise((resolve) => {
+    const cleanup = (): void => {
       clearTimeout(timeout);
       port.onmessage = null;
-      resolve(isConfirmed);
     };
     const timeout = setTimeout(() => {
-      complete(false);
+      cleanup();
+      resolve(undefined);
     }, confirmationTimeoutMs);
     port.onmessage = ({ data }: MessageEvent<unknown>): void => {
-      complete(data === true);
+      cleanup();
+      resolve(typeof data === 'boolean' ? data : undefined);
     };
-    port.postMessage('confirm');
+    try {
+      port.postMessage(command);
+    }
+    catch {
+      cleanup();
+      resolve(false);
+    }
   });
 
-  const showNotice = async ({ body, id, title }: SystemNotificationMessageValue, clientId: string, port: MessagePort): Promise<void> => {
-    if (!await rememberOnce(id)) {
+  const deliverNotice = async (
+    message: NotificationDeliveryValue,
+    key: string,
+    clientId: string,
+    port: MessagePort,
+  ): Promise<void> => {
+    if (!await rememberOnce(key)) {
       return;
     }
 
     try {
-      if (isAppClient(await worker.clients.get(clientId)) && await requestConfirmation(port)) {
-        await worker.registration.showNotification(title, { body, data: { clientId, id }, silent: true, tag: `${tagPrefix}${id}` });
-        return;
+      if (isAppClient(await worker.clients.get(clientId)) && await requestReply(port, 'confirm') === true) {
+        if (message.kind === postKind) {
+          const { body, id, title } = message;
+          await worker.registration.showNotification(title, { body, data: { clientId, id }, silent: true, tag: `${tagPrefix}${id}` });
+          return;
+        }
+        if (await requestReply(port, 'play') !== false) {
+          return;
+        }
       }
     }
     catch {
-      await forgetNotice(id);
+      await forgetNotice(key);
       return;
     }
 
-    await forgetNotice(id);
+    await forgetNotice(key);
+  };
+
+  const readDelivery = (data: unknown): NotificationDeliveryValue | undefined => {
+    if (typeof data !== 'object' || data === null || !('kind' in data) || !('id' in data) || !isId(data.id)) {
+      return undefined;
+    }
+    if (data.kind === soundKind) {
+      return { id: data.id, kind: soundKind };
+    }
+    if (data.kind === postKind && 'title' in data && typeof data.title === 'string' && data.title.length <= 100
+      && 'body' in data && typeof data.body === 'string' && data.body.length <= 200) {
+      return { body: data.body, id: data.id, kind: postKind, title: data.title };
+    }
+    return undefined;
   };
 
   const openNotice = async (id: string, clientId: unknown): Promise<void> => {
@@ -179,26 +210,25 @@ interface WorkerEventMapValue {
 
   worker.addEventListener('message', (event) => {
     const { data, ports: [port], source } = event;
+    const message = readDelivery(data);
 
-    if (typeof data !== 'object' || data === null || !('kind' in data) || data.kind !== postKind || !('id' in data) || !isId(data.id)
-      || !isAppClient(source) || !('title' in data) || typeof data.title !== 'string' || !('body' in data) || typeof data.body !== 'string'
-      || data.title.length > 100 || data.body.length > 200 || port === undefined) {
+    if (message === undefined || !isAppClient(source) || port === undefined) {
       return;
     }
 
-    const { body, id, title } = data;
-    const prev = deliveries.get(id) ?? Promise.resolve();
-    const current = prev.then(() => showNotice({ body, id, title }, source.id, port))
+    const key = message.kind === soundKind ? `sound:${message.id}` : message.id;
+    const prev = deliveries.get(key) ?? Promise.resolve();
+    const current = prev.then(() => deliverNotice(message, key, source.id, port))
       .catch(() => undefined)
       .finally(() => {
-        if (deliveries.get(id) === current) {
-          deliveries.delete(id);
+        if (deliveries.get(key) === current) {
+          deliveries.delete(key);
         }
 
         port.postMessage('complete');
         port.close();
       });
-    deliveries.set(id, current);
+    deliveries.set(key, current);
     event.waitUntil(current);
   });
 

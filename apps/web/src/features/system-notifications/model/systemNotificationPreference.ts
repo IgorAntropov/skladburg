@@ -2,10 +2,18 @@ import type { ActingContextValue } from '@/shared/api';
 
 const CHANGE_EVENT = 'skladburg:system-notification:preference';
 
-export const systemNotificationPreferenceKey = ({ organizationId, userId }: ActingContextValue): string | undefined => {
+const preferenceKey = ({ organizationId, userId }: ActingContextValue, channel: string): string | undefined => {
   return organizationId === undefined || userId === undefined
     ? undefined
-    : `skladburg.system-notifications.${organizationId}.${userId}`;
+    : `skladburg.${channel}.${organizationId}.${userId}`;
+};
+
+export const systemNotificationPreferenceKey = (context: ActingContextValue): string | undefined => {
+  return preferenceKey(context, 'system-notifications');
+};
+
+export const notificationSoundPreferenceKey = (context: ActingContextValue): string | undefined => {
+  return preferenceKey(context, 'notification-sound');
 };
 
 export const readSystemNotificationSince = (key: string | undefined): number | undefined => {

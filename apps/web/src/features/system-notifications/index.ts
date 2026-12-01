@@ -1,7 +1,19 @@
-export { sendSystemNotification } from './model/sendSystemNotification';
+import { createCachedModuleLoader } from '@/shared/lib/module-loader';
+
+export {
+  armNotificationSound,
+  isNotificationSoundReady,
+  playNotificationSound,
+} from './model/notificationSound';
+export {
+  sendNotificationSound,
+  sendSystemNotification,
+} from './model/sendSystemNotification';
 export { systemNotificationCatalog } from './model/systemNotificationCatalog';
 export {
+  notificationSoundPreferenceKey,
   readSystemNotificationSince,
+  subscribeSystemNotificationPreference,
   systemNotificationPreferenceKey,
 } from './model/systemNotificationPreference';
 export {
@@ -9,4 +21,5 @@ export {
   readNotificationMessage,
   SYSTEM_NOTIFICATION_PARAMETER,
 } from './model/systemNotificationProtocol';
-export { SystemNotificationSetting } from './ui/SystemNotificationSetting';
+
+export const loadNotificationDeliverySettings = createCachedModuleLoader(() => import('./ui/NotificationDeliverySettings'));

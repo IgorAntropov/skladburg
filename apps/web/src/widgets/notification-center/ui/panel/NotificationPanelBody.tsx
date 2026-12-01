@@ -4,7 +4,7 @@ import { useEffect } from 'react';
 
 import { QuietModeSwitch } from '@/features/assistant-quiet-mode';
 import { useVisibleNotificationsQuery } from '@/features/notification-visibility';
-import { SystemNotificationSetting } from '@/features/system-notifications';
+import { loadNotificationDeliverySettings } from '@/features/system-notifications';
 import { useI18n } from '@/shared/i18n';
 import {
   createCachedModuleLoader,
@@ -37,6 +37,7 @@ export const NotificationPanelBody = ({ isTitleShown, onLinkClick, onTabRequest,
   const { t: baseText } = useI18n();
   const { data, error, isError, isRefetching, refetch } = useVisibleNotificationsQuery();
   const { load, state } = useChunkLoader(loadRows);
+  const { load: loadSettings, state: settings } = useChunkLoader(loadNotificationDeliverySettings);
 
   const isRetrying = isRefetching && isError;
   const hasNotifications = data !== undefined && data.notifications.length > 0;
@@ -52,6 +53,10 @@ export const NotificationPanelBody = ({ isTitleShown, onLinkClick, onTabRequest,
       load();
     }
   }, [hasNotifications, load]);
+
+  useEffect(() => {
+    loadSettings();
+  }, [loadSettings]);
 
   return (
     <>
@@ -79,8 +84,11 @@ export const NotificationPanelBody = ({ isTitleShown, onLinkClick, onTabRequest,
           }}
         </WidgetStates>
       </div>
-      <div className="shrink-0 border-t border-line p-1">
-        <SystemNotificationSetting />
+      <div className="max-h-[45dvh] shrink-0 overflow-y-auto overscroll-contain border-t border-line p-1">
+        {settings.kind === 'loaded' && <settings.module.NotificationDeliverySettings />}
+        {settings.kind === 'failed' && (
+          <NotificationPanelLoadError message={baseText('hud.notifications.loadError')} onRetry={loadSettings} />
+        )}
         <QuietModeSwitch hint={t('notification.panel.quietMode.hint')} label={t('notification.panel.quietMode')} />
       </div>
     </>

@@ -8,7 +8,6 @@ import {
 
 import {
   useActingContext,
-  useDemoControl,
   useReadActingContext,
 } from '@/shared/api';
 import { useI18n } from '@/shared/i18n';
@@ -38,9 +37,8 @@ const readState = (key: string | undefined): SystemNotificationState => {
   return Notification.permission === 'granted' && readSystemNotificationSince(key) !== undefined ? 'on' : 'off';
 };
 
-export const SystemNotificationSetting = (): null | ReactElement => {
+export const SystemNotificationSetting = (): ReactElement => {
   const context = useActingContext();
-  const demoControl = useDemoControl();
   const readContext = useReadActingContext();
   const { createSectionTranslator } = useI18n();
   const key = systemNotificationPreferenceKey(context);
@@ -86,10 +84,6 @@ export const SystemNotificationSetting = (): null | ReactElement => {
   const handleButtonClick = (): void => {
     void handleClick();
   };
-
-  if (demoControl === undefined) {
-    return null;
-  }
 
   return (
     <div className="flex items-center justify-between gap-2 px-3 py-1.5" data-state={state} data-testid="system-notification-preference">

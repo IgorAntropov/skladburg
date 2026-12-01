@@ -9,3 +9,5 @@ export const useActingContext = (): ActingContextValue => {
 
   return useSyncExternalStore(actingContext.subscribe, actingContext.get);
 };
+
+export const useReadActingContext = (): (() => ActingContextValue) => useApiRuntime().actingContext.get;

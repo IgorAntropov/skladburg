@@ -27,6 +27,7 @@ export type {
   LocationSnapshotValue,
   NavigateOptionsValue,
 } from './location/locationTypes';
+export { removeDocumentSearchParam } from './location/removeDocumentSearchParam';
 export type { AddressLinkProps } from './react/AddressLink';
 export { AddressLink } from './react/AddressLink';
 export { RoutingProvider } from './react/RoutingProvider';

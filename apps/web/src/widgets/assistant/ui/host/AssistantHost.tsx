@@ -1,3 +1,4 @@
+import type { Notification } from '@skladburg/contracts/notification/v1/notification';
 import type { ReactElement } from 'react';
 
 import {
@@ -7,6 +8,11 @@ import {
 
 import { useAssistantName } from '@/entities/assistant';
 import { useAssistantQuietMode } from '@/features/assistant-quiet-mode';
+import {
+  useActingContext,
+  useDemoControl,
+  useReadActingContext,
+} from '@/shared/api';
 import { useI18n } from '@/shared/i18n';
 import {
   createCachedModuleLoader,
@@ -26,6 +32,7 @@ import { ReplicaAnnouncer } from './ReplicaAnnouncer';
 import { ReplicaBubble } from './ReplicaBubble';
 
 const loadReplicaFormatter = createCachedModuleLoader(() => import('../../lib/formatReplicaText'));
+const loadSystemNotifications = createCachedModuleLoader(() => import('../../model/SystemNotificationRuntime'));
 
 export interface AssistantHostProps {
   canCallSupport: boolean;
@@ -34,20 +41,50 @@ export interface AssistantHostProps {
 }
 
 export const AssistantHost = ({ canCallSupport, isPanelOpen, onOpenCenter }: AssistantHostProps): ReactElement => {
-  const { createSectionTranslator } = useI18n();
+  const { createSectionTranslator, t: baseText } = useI18n();
+  const context = useActingContext();
+  const readContext = useReadActingContext();
+  const demoControl = useDemoControl();
   const assistantName = useAssistantName();
   const { isQuiet } = useAssistantQuietMode();
   const epoch = useSessionEpoch();
   const { isReady: areTextsReady, t } = useAssistantTexts();
   const { load: loadFormatter, state: formatter } = useChunkLoader(loadReplicaFormatter);
+  const { load: loadSystemRuntime, state: systemRuntime } = useChunkLoader(loadSystemNotifications);
   const { current, dispatch } = useReplicaQueue(epoch.count);
   const isReady = areTextsReady && formatter.kind === 'loaded';
 
+  const handlePosted = useCallback((notification: Notification, postedAtMs: number): void => {
+    if (demoControl === undefined || !('serviceWorker' in navigator) || context.organizationId !== notification.organizationId) {
+      return;
+    }
+
+    let isReset = false;
+    const unsubscribeReset = demoControl.onReset(() => {
+      isReset = true;
+    });
+
+    const isCurrent = (): boolean => !isReset && readContext() === context;
+    void loadSystemNotifications()
+      .then(module => module.deliverSystemNotification({
+        context,
+        createSectionTranslator,
+        id: notification.id,
+        isCurrent,
+        postedAtMs,
+        title: baseText('app.productName'),
+      }))
+      .catch((error: unknown) => {
+        console.log('> AssistantHost -> loadSystemNotifications:', { error });
+      })
+      .finally(unsubscribeReset);
+  }, [baseText, context, createSectionTranslator, demoControl, readContext]);
+
   useDigestReplica({ dispatch, epoch, isQuiet, isReady });
-  const notifications = usePostedReplicas({ dispatch, epochCount: epoch.count, isQuiet, isReady });
+  const { data, refetch } = usePostedReplicas({ dispatch, epochCount: epoch.count, isQuiet, isReady, onPosted: handlePosted });
   useErrorReplicas({ canCallSupport, dispatch, isQuiet, isReady });
 
-  const replica = resolveCurrentReplica(current?.replica, notifications);
+  const replica = resolveCurrentReplica(current?.replica, data?.notifications);
   const hiddenReplicaId = replica === undefined ? current?.replica.id : undefined;
   const text = t === undefined || replica === undefined || formatter.kind !== 'loaded'
     ? undefined
@@ -81,6 +118,12 @@ export const AssistantHost = ({ canCallSupport, isPanelOpen, onOpenCenter }: Ass
   }, [loadFormatter]);
 
   useEffect(() => {
+    if (isReady && demoControl !== undefined && 'serviceWorker' in navigator) {
+      loadSystemRuntime();
+    }
+  }, [demoControl, isReady, loadSystemRuntime]);
+
+  useEffect(() => {
     if (formatter.kind !== 'failed') {
       return undefined;
     }
@@ -109,6 +152,9 @@ export const AssistantHost = ({ canCallSupport, isPanelOpen, onOpenCenter }: Ass
   return (
     <>
       <ReplicaAnnouncer assertiveText={assertiveText} politeText={politeText} />
+      {systemRuntime.kind === 'loaded' && (
+        <systemRuntime.module.SystemNotificationNavigation onOpenCenter={onOpenCenter} refetch={refetch} />
+      )}
       {isBubbleShown && (
         <ReplicaBubble
           assistantName={assistantName}

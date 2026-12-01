@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 
 import { QuietModeSwitch } from '@/features/assistant-quiet-mode';
 import { useVisibleNotificationsQuery } from '@/features/notification-visibility';
+import { SystemNotificationSetting } from '@/features/system-notifications';
 import { useI18n } from '@/shared/i18n';
 import {
   createCachedModuleLoader,
@@ -79,6 +80,7 @@ export const NotificationPanelBody = ({ isTitleShown, onLinkClick, onTabRequest,
         </WidgetStates>
       </div>
       <div className="shrink-0 border-t border-line p-1">
+        <SystemNotificationSetting />
         <QuietModeSwitch hint={t('notification.panel.quietMode.hint')} label={t('notification.panel.quietMode')} />
       </div>
     </>

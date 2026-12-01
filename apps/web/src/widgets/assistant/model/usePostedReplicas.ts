@@ -1,4 +1,8 @@
-import type { Notification } from '@skladburg/contracts/notification/v1/notification';
+import type {
+  ListNotificationsResponse,
+  Notification,
+} from '@skladburg/contracts/notification/v1/notification';
+import type { UseQueryResult } from '@tanstack/react-query';
 
 import { userChannel } from '@skladburg/contracts/runtime';
 import {
@@ -27,27 +31,19 @@ export interface UsePostedReplicasOptionsValue {
   epochCount: number;
   isQuiet: boolean;
   isReady: boolean;
+  onPosted?: ((notification: Notification, postedAtMs: number) => void) | undefined;
 }
 
 export const usePostedReplicas = (
-  { dispatch, epochCount, isQuiet, isReady }: UsePostedReplicasOptionsValue,
-): readonly Notification[] | undefined => {
+  { dispatch, epochCount, isQuiet, isReady, onPosted }: UsePostedReplicasOptionsValue,
+): UseQueryResult<ListNotificationsResponse> => {
   const realtime = useRealtimeChannel();
   const { userId } = useActingContext();
-  const { data, dataUpdatedAt } = useVisibleNotificationsQuery();
+  const query = useVisibleNotificationsQuery();
+  const { data, dataUpdatedAt } = query;
   const [awaiting, setAwaiting] = useState<readonly AwaitedNotificationValue[]>([]);
   const narratedIdsRef = useRef(new Set<string>());
   const lastEpochCountRef = useRef(epochCount);
-
-  useEffect(() => {
-    if (lastEpochCountRef.current === epochCount) {
-      return;
-    }
-
-    lastEpochCountRef.current = epochCount;
-    narratedIdsRef.current.clear();
-    setAwaiting([]);
-  }, [epochCount]);
 
   useEffect(() => {
     if (userId === undefined) {
@@ -73,6 +69,13 @@ export const usePostedReplicas = (
   }, [realtime, userId]);
 
   useEffect(() => {
+    if (lastEpochCountRef.current !== epochCount) {
+      lastEpochCountRef.current = epochCount;
+      narratedIdsRef.current.clear();
+      setAwaiting([]);
+      return;
+    }
+
     if (!isReady || awaiting.length === 0 || data === undefined) {
       return;
     }
@@ -89,7 +92,16 @@ export const usePostedReplicas = (
     }
 
     for (const notification of ready) {
+      if (narratedIdsRef.current.has(notification.id)) {
+        continue;
+      }
+
       narratedIdsRef.current.add(notification.id);
+      const postedAtMs = awaiting.find(item => item.id === notification.id)?.postedAtMs;
+
+      if (postedAtMs !== undefined) {
+        onPosted?.(notification, postedAtMs);
+      }
     }
 
     setAwaiting(waiting);
@@ -97,7 +109,7 @@ export const usePostedReplicas = (
     if (ready.length > 0) {
       dispatch({ isQuiet, kind: 'enqueue', replicas: ready.map(buildNotificationReplica) });
     }
-  }, [awaiting, data, dataUpdatedAt, dispatch, isQuiet, isReady]);
+  }, [awaiting, data, dataUpdatedAt, dispatch, epochCount, isQuiet, isReady, onPosted]);
 
-  return data?.notifications;
+  return query;
 };

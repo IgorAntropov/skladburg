@@ -11,7 +11,7 @@ const SCENE_SPECS = [
   /scene-(?:budget|network-(?:selection|trip)|notification-focus|world-edge)\.spec\.ts$/,
   /scene-warehouse(?:-(?:equipment|night|parking|playback|staff|yard-dispatch|yard-markings))?\.spec\.ts$/,
 ];
-const OFFLINE_SPEC = /app-offline\.spec\.ts$/;
+const SERVICE_WORKER_SPECS = /(?:app-offline|system-notifications)\.spec\.ts$/;
 
 export default defineConfig({
   expect: {
@@ -27,7 +27,7 @@ export default defineConfig({
     },
     {
       name: 'chromium-scene',
-      testIgnore: OFFLINE_SPEC,
+      testIgnore: SERVICE_WORKER_SPECS,
       testMatch: SCENE_SPECS,
       use: {
         ...devices['Desktop Chrome'],
@@ -37,7 +37,7 @@ export default defineConfig({
     },
     {
       name: 'webkit',
-      testIgnore: [/accessibility\.spec\.ts$/, OFFLINE_SPEC, ...SCENE_SPECS],
+      testIgnore: [/accessibility\.spec\.ts$/, SERVICE_WORKER_SPECS, ...SCENE_SPECS],
       use: { ...devices['Desktop Safari'] },
     },
   ],

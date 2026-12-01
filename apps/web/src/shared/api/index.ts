@@ -60,7 +60,10 @@ export { returnToDefaultPersonaOnDemoReset } from './query/returnToDefaultPerson
 export type { SyncQueriesWithRealtimeOptionsValue } from './query/syncQueriesWithRealtime';
 export { syncQueriesWithRealtime } from './query/syncQueriesWithRealtime';
 export { ApiRuntimeProvider } from './react/ApiRuntimeProvider';
-export { useActingContext } from './react/useActingContext';
+export {
+  useActingContext,
+  useReadActingContext,
+} from './react/useActingContext';
 export { useApiClient } from './react/useApiClient';
 export { useRealtimeChannel } from './react/useApiRuntime';
 export { useDemoControl } from './react/useDemoControl';

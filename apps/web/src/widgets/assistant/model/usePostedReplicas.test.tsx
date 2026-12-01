@@ -1,3 +1,4 @@
+import type { Notification } from '@skladburg/contracts/notification/v1/notification';
 import type { QueryClient } from '@tanstack/react-query';
 import type {
   ReactElement,
@@ -79,6 +80,7 @@ interface HarnessValue {
   emit: (batch: RealtimeBatchValue) => void;
   list: ReturnType<typeof vi.fn>;
   listPosted: () => void;
+  onPosted: ReturnType<typeof vi.fn<(notification: Notification, postedAtMs: number) => void>>;
   queryClient: QueryClient;
   subscribedChannels: string[];
 }
@@ -88,6 +90,7 @@ const renderPostedReplicas = (isReady = true): HarnessValue => {
   let listener: ((batch: RealtimeBatchValue) => void) | undefined;
   const subscribedChannels: string[] = [];
   const dispatch = vi.fn<(input: ReplicaQueueInputValue) => void>();
+  const onPosted = vi.fn<(notification: Notification, postedAtMs: number) => void>();
   const list = vi.fn(() => Promise.resolve(create(ListNotificationsResponseSchema, {
     notifications: [
       ...(isPostedListed ? [create(NotificationSchema, { id: POSTED_ID, links: [createSiteLink()] })] : []),
@@ -118,7 +121,7 @@ const renderPostedReplicas = (isReady = true): HarnessValue => {
   );
 
   renderHook(() => {
-    usePostedReplicas({ dispatch, epochCount: 0, isQuiet: false, isReady });
+    usePostedReplicas({ dispatch, epochCount: 0, isQuiet: false, isReady, onPosted });
   }, { wrapper: Wrapper });
 
   return {
@@ -132,6 +135,7 @@ const renderPostedReplicas = (isReady = true): HarnessValue => {
     listPosted: () => {
       isPostedListed = true;
     },
+    onPosted,
     queryClient,
     subscribedChannels,
   };
@@ -183,6 +187,7 @@ describe('usePostedReplicas', () => {
     expect(input?.kind === 'enqueue' ? input.replicas.map(replica => replica.id) : []).toEqual([`notification:${POSTED_ID}`]);
     expect(input?.kind === 'enqueue' ? input.replicas[0]?.links.map(link => link.kind) : []).toEqual(['map']);
     expect(input?.kind === 'enqueue' ? input.isQuiet : undefined).toBe(false);
+    expect(harness.onPosted).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: POSTED_ID }), expect.any(Number));
   });
 
   it('does not tell the same notification twice when the list changes again', async () => {
@@ -207,6 +212,7 @@ describe('usePostedReplicas', () => {
     });
 
     expect(harness.dispatch).toHaveBeenCalledTimes(1);
+    expect(harness.onPosted).toHaveBeenCalledTimes(1);
   });
 
   it('tells nothing after a resync or a read event and nothing about the starting notifications', async () => {
@@ -227,6 +233,7 @@ describe('usePostedReplicas', () => {
     });
 
     expect(harness.dispatch).not.toHaveBeenCalled();
+    expect(harness.onPosted).not.toHaveBeenCalled();
   });
 
   it('keeps a posted notification until the texts are ready', async () => {

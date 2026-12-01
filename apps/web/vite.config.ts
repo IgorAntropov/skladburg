@@ -1,6 +1,7 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import {
   defineConfig,
   loadEnv,
@@ -1605,6 +1606,17 @@ export default defineConfig({
     }),
     react(),
     tailwindcss(),
+    {
+      apply: 'build',
+      buildStart() {
+        this.emitFile({
+          fileName: 'system-notifications.js',
+          id: fileURLToPath(new URL('./src/app/pwa/systemNotificationsWorker.ts', import.meta.url)),
+          type: 'chunk',
+        });
+      },
+      name: 'skladburg:system-notifications',
+    },
     VitePWA({
       devOptions: { enabled: false },
       includeManifestIcons: false,
@@ -1628,6 +1640,7 @@ export default defineConfig({
       workbox: {
         cleanupOutdatedCaches: true,
         globPatterns: PRECACHE_GLOB_PATTERNS,
+        importScripts: ['system-notifications.js'],
         maximumFileSizeToCacheInBytes: MAX_PRECACHED_FILE_BYTES,
         navigateFallback: 'index.html',
         navigateFallbackDenylist: NAVIGATE_FALLBACK_DENYLIST,

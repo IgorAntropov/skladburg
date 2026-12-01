@@ -94,6 +94,17 @@ export const prepareWarehouseDelivery = async ({
   }
 
   if (hasPrintChecks) {
+    await customerFolder.openDocument(DocumentType.SPECIFICATION);
+    const specification = await openPrintPreview(page.getByTestId('deal-document-view').getByTestId('print-labels-open'));
+    await expect(specification.getPages().locator('thead th')).toHaveCount(4);
+    await expect(specification.getPages().locator('tbody td').first()).toHaveText(GOLDEN_APPLES.name);
+    await expect(specification.getPages().locator('tbody tr')).toContainText('₽');
+    await expect(specification.getPages().locator('header')).toContainText('Демонстрационный документ');
+    await expect(specification.getPages().locator('header img')).toHaveCount(1);
+    await specification.print();
+    await specification.close(true);
+    await customerFolder.closeDocument();
+
     await customerFolder.openDocument(DocumentType.INVOICE);
     const documentPrint = await openPrintPreview(page.getByTestId('deal-document-view').getByTestId('print-labels-open'));
     await expect(documentPrint.getPages()).toHaveCount(1);
@@ -138,6 +149,16 @@ export const prepareWarehouseDelivery = async ({
   await picking.getByTestId('warehouse-confirm-shipment').click();
 
   await customer.expectStatus(DealStatus.SHIPPED, DealStatus.IN_TRANSIT);
+  if (hasPrintChecks) {
+    await customerFolder.openDocument(DocumentType.UPD);
+    const upd = await openPrintPreview(page.getByTestId('deal-document-view').getByTestId('print-labels-open'));
+    await expect(upd.getPages().locator('thead th')).toHaveCount(2);
+    await expect(upd.getPages().locator('tbody td').first()).toHaveText(GOLDEN_APPLES.name);
+    await expect(upd.getPages().locator('tbody tr')).not.toContainText('₽');
+    await expect(upd.getPages().locator('header img')).toHaveCount(1);
+    await upd.close();
+    await customerFolder.closeDocument();
+  }
   await onBeforeArrival?.();
   await advanceClock(2 * MINUTE_MS);
   await customer.expectStatus(DealStatus.ARRIVED);

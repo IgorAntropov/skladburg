@@ -30,13 +30,14 @@ import { buildPrintDocument } from '../lib/buildPrintDocument';
 
 interface PrintLabelsPreviewProps {
   getPages: () => Promise<readonly PrintPageValue[]> | readonly PrintPageValue[];
+  hint: string | undefined;
   label: string;
   onClose: () => void;
 }
 
 type PrintStatusValue = { html: string; kind: 'ready' } | { kind: 'failed' | 'pending' };
 
-export const PrintLabelsPreview = ({ getPages, label, onClose }: PrintLabelsPreviewProps): ReactElement => {
+export const PrintLabelsPreview = ({ getPages, hint, label, onClose }: PrintLabelsPreviewProps): ReactElement => {
   const { locale, t: baseText } = useI18n();
   const { retry, status, t } = useCatalogSection(printLabelsSection);
   const [prepare] = useState(() => getPages);
@@ -47,6 +48,7 @@ export const PrintLabelsPreview = ({ getPages, label, onClose }: PrintLabelsPrev
   const frameRef = useRef<HTMLIFrameElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const titleId = useId();
+  const hintId = useId();
 
   const handleCancel = (event: SyntheticEvent<HTMLDialogElement>): void => {
     event.preventDefault();
@@ -171,8 +173,10 @@ export const PrintLabelsPreview = ({ getPages, label, onClose }: PrintLabelsPrev
             title={t?.('printLabels.preview') ?? label}
           />
         )}
+        {hint !== undefined && <p className="text-sm text-on-panel-muted" id={hintId}>{hint}</p>}
         {t !== undefined && (
           <Button
+            aria-describedby={hint === undefined ? undefined : hintId}
             className="self-start"
             data-testid="print-labels-submit"
             disabled={!isFrameReady}

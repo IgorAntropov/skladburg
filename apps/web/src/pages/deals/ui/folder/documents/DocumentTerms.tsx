@@ -6,9 +6,6 @@ import type {
 import type { DocumentContent } from '@skladburg/contracts/document/v1/document';
 import type { ReactElement } from 'react';
 
-import { BaseUnit } from '@skladburg/contracts/catalog/v1/catalog';
-import { DeliveryMethod } from '@skladburg/contracts/catalog/v1/showcase';
-
 import {
   useCatalogSection,
   useI18n,
@@ -26,20 +23,14 @@ import type { DealDocumentTranslate } from './documentSection';
 import { dealReceiptSection } from '../receipt/dealReceiptSection';
 import { ReceiptLines } from '../receipt/ReceiptLines';
 import { DocumentFact } from './DocumentFact';
-
-const DELIVERY_KEYS = {
-  [DeliveryMethod.CUSTOMER]: 'dealDocument.deliveryCustomer',
-  [DeliveryMethod.EXCHANGE]: 'dealDocument.deliveryExchange',
-  [DeliveryMethod.SUPPLIER]: 'dealDocument.deliverySupplier',
-  [DeliveryMethod.UNSPECIFIED]: 'dealDocument.notSpecified',
-} as const;
-
-const UNIT_KEYS = {
-  [BaseUnit.GRAM]: 'dealDocument.unit.gram',
-  [BaseUnit.MILLILITER]: 'dealDocument.unit.milliliter',
-  [BaseUnit.PIECE]: 'dealDocument.unit.piece',
-  [BaseUnit.UNSPECIFIED]: 'dealDocument.unit.unknown',
-} as const;
+import {
+  getDocumentTotalFacts,
+  getSpecificationDeliveryFacts,
+} from './documentFacts';
+import {
+  formatDocumentLine,
+  formatDocumentQuantity,
+} from './documentLineFormat';
 
 interface DocumentLinesProps {
   lines: readonly DealLine[];
@@ -52,21 +43,16 @@ const DocumentLines = ({ lines, t }: DocumentLinesProps): ReactElement => {
 
   return (
     <ul className="divide-y divide-line">
-      {lines.map(({ amount, id, price, priceUnitCoefficient, productSnapshot, quantity }) => {
-        const unitKey = UNIT_KEYS[productSnapshot?.baseUnit ?? BaseUnit.UNSPECIFIED];
-        const unit = t(unitKey);
-        const priceLabel = t('dealDocument.linePrice', { quantity: numberFormat.format(priceUnitCoefficient), unit });
+      {lines.map((line) => {
+        const { amount, name, price, priceLabel, quantity } = formatDocumentLine(line, locale, numberFormat, t);
 
         return (
-          <li className="flex flex-col gap-1 py-2" key={id}>
-            <p className="font-medium wrap-anywhere">{productSnapshot?.name ?? t('dealDocument.notSpecified')}</p>
+          <li className="flex flex-col gap-1 py-2" key={line.id}>
+            <p className="font-medium wrap-anywhere">{name}</p>
             <dl className="flex flex-col gap-1 text-sm">
-              <DocumentFact
-                label={t('dealDocument.lineQuantity')}
-                value={t('dealDocument.lineQuantityValue', { quantity: numberFormat.format(quantity), unit })}
-              />
-              <DocumentFact label={priceLabel} value={price === undefined ? undefined : formatMoney(locale, price)} />
-              <DocumentFact label={t('dealDocument.lineAmount')} value={amount === undefined ? undefined : formatMoney(locale, amount)} />
+              <DocumentFact label={t('dealDocument.lineQuantity')} value={quantity} />
+              <DocumentFact label={priceLabel} value={price} />
+              <DocumentFact label={t('dealDocument.lineAmount')} value={amount} />
             </dl>
           </li>
         );
@@ -82,7 +68,8 @@ interface DocumentTermsProps {
 }
 
 export const DocumentTerms = ({ deal, t, terms }: DocumentTermsProps): null | ReactElement => {
-  const { formatCalendarDate, formatNumber, locale } = useI18n();
+  const localizer = useI18n();
+  const { formatNumber, locale } = localizer;
 
   if (terms.case === 'supplyContract') {
     const { acceptanceTerms, paymentTerms, templateVersion } = terms.value;
@@ -107,7 +94,7 @@ export const DocumentTerms = ({ deal, t, terms }: DocumentTermsProps): null | Re
     return <WarehouseDocumentTerms deal={deal} t={t} terms={terms} />;
   }
 
-  const { deliveryTotal, goodsTotal, lines } = terms.value;
+  const { lines } = terms.value;
   const total = terms.case === 'invoice' ? terms.value.total : undefined;
   const specification = terms.case === 'specification' ? terms.value : undefined;
 
@@ -116,25 +103,14 @@ export const DocumentTerms = ({ deal, t, terms }: DocumentTermsProps): null | Re
       <h4 className="font-semibold">{t('dealDocument.positions')}</h4>
       <DocumentLines lines={lines} t={t} />
       <dl className="flex flex-col gap-1 border-t border-line pt-2 text-sm">
-        <DocumentFact label={t('dealDocument.goodsTotal')} value={goodsTotal === undefined ? undefined : formatMoney(locale, goodsTotal)} />
-        <DocumentFact
-          label={t('dealDocument.deliveryTotal')}
-          value={deliveryTotal === undefined ? undefined : formatMoney(locale, deliveryTotal)}
-        />
+        {getDocumentTotalFacts(terms.value, locale).map(fact => <DocumentFact key={fact.label} label={t(fact.label)} value={fact.value} />)}
         <DocumentFact label={t('dealDocument.total')} value={total === undefined ? undefined : formatMoney(locale, total)} />
       </dl>
       {specification !== undefined && (
         <dl className="flex flex-col gap-1 border-t border-line pt-2 text-sm">
-          <DocumentFact
-            label={t('dealDocument.delivery')}
-            value={t(DELIVERY_KEYS[specification.deliveryMethod])}
-          />
-          <DocumentFact
-            label={t('dealDocument.desiredDate')}
-            value={specification.desiredDate === undefined ? undefined : formatCalendarDate(specification.desiredDate)}
-          />
-          <DocumentFact label={t('dealDocument.shipFrom')} value={specification.shipFromWarehouseId} />
-          <DocumentFact label={t('dealDocument.shipTo')} value={specification.shipToWarehouseId} />
+          {getSpecificationDeliveryFacts(specification, localizer, t).map(fact => (
+            <DocumentFact key={fact.label} label={t(fact.label)} value={fact.value} />
+          ))}
         </dl>
       )}
     </section>
@@ -156,9 +132,7 @@ const WarehouseDocumentTerms = ({ deal, t, terms }: DocumentTermsProps): null | 
             <li className="flex flex-wrap justify-between gap-x-2 py-2" key={dealLineId}>
               <span className="wrap-anywhere">{productName}</span>
               <span className="font-medium tabular-nums">
-                {number.format(quantityBase)}
-                {' '}
-                {t(UNIT_KEYS[products.get(dealLineId)?.baseUnit ?? BaseUnit.UNSPECIFIED])}
+                {formatDocumentQuantity(quantityBase, products.get(dealLineId)?.baseUnit, number, t)}
               </span>
             </li>
           ))}

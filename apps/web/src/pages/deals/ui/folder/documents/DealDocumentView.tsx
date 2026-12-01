@@ -14,6 +14,10 @@ import { useI18n } from '@/shared/i18n';
 
 import type { DealDocumentTranslate } from './documentSection';
 
+import {
+  dealDocumentPrintPage,
+  isDocumentPrintTerms,
+} from './dealDocumentPrintPage';
 import { DealDocumentStatus } from './DealDocumentStatus';
 import { formatDocumentNumberAndDate } from './documentLabels';
 import { DocumentParties } from './DocumentParties';
@@ -43,13 +47,19 @@ export const DealDocumentView = ({
   t,
 }: DealDocumentViewProps): ReactElement => {
   const { organizationId } = useActingContext();
-  const { formatCalendarDate } = useI18n();
+  const localizer = useI18n();
   const sheetRef = useRef<HTMLDivElement>(null);
   const { content, date, displayNumber, signatures, status } = document;
   const canSign = canSignDealDocument(deal, document, organizationId);
   const hasSignatures = status !== DocumentStatus.DRAFT && signatures.length > 0;
+  const terms = content?.terms;
+  const hasPdfSheet = isDocumentPrintTerms(terms);
+  const canPrint = content !== undefined && displayNumber !== '';
 
   const getPrintPages = (): PrintPageValue[] => {
+    if (hasPdfSheet) {
+      return [dealDocumentPrintPage({ deal, document, heading, localizer, t, terms })];
+    }
     const contentText = sheetRef.current?.innerText ?? '';
     const details = contentText.split('\n').filter(line => line.trim() !== '');
     return [{ address: { kind: 'object', object: { id: deal.id, type: 'deal' } }, details, heading, kind: 'document' }];
@@ -59,7 +69,7 @@ export const DealDocumentView = ({
     <>
       <div className="flex min-w-0 flex-col gap-3 rounded-lg border border-line bg-panel-solid p-3" ref={sheetRef}>
         <div className="flex flex-col gap-1 border-b border-line pb-3">
-          <p className="text-sm wrap-anywhere">{formatDocumentNumberAndDate(displayNumber, date, formatCalendarDate, t)}</p>
+          <p className="text-sm wrap-anywhere">{formatDocumentNumberAndDate(displayNumber, date, localizer.formatCalendarDate, t)}</p>
           <DealDocumentStatus status={status} t={t} type={document.type} />
         </div>
         {content !== undefined && (
@@ -70,7 +80,13 @@ export const DealDocumentView = ({
         )}
         {hasSignatures && <DocumentSignatures signatures={signatures} t={t} />}
       </div>
-      {content !== undefined && displayNumber !== '' && <PrintLabels getPages={getPrintPages} label={t('dealDocument.print')} />}
+      {canPrint && (
+        <PrintLabels
+          getPages={getPrintPages}
+          hint={hasPdfSheet ? t('dealDocument.printPdfHint') : undefined}
+          label={t(hasPdfSheet ? 'dealDocument.printPdf' : 'dealDocument.print')}
+        />
+      )}
       {canSign && (
         <SignDealDocumentButton
           dealId={deal.id}

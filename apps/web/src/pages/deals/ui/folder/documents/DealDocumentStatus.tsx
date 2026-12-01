@@ -14,7 +14,7 @@ import {
 
 import type { DealDocumentTranslate } from './documentSection';
 
-import { DOCUMENT_STATUS_KEYS } from './documentLabels';
+import { formatDocumentStatus } from './documentLabels';
 
 const STATUS_ICONS = {
   [DocumentStatus.ANNULLED]: FileX,
@@ -31,18 +31,13 @@ interface DealDocumentStatusProps {
 }
 
 export const DealDocumentStatus = ({ status, t, type }: DealDocumentStatusProps): ReactElement => {
-  const isWarehouseDocument = type >= DocumentType.UPD;
-  const isIssued = isWarehouseDocument && status === DocumentStatus.APPROVED;
-  const isWarehouseSigned = isWarehouseDocument && status === DocumentStatus.SIGNED;
+  const isIssued = type >= DocumentType.UPD && status === DocumentStatus.APPROVED;
   const Icon = isIssued ? CircleCheck : STATUS_ICONS[status];
-  const statusKey = isIssued
-    ? 'dealDocument.status.issued'
-    : isWarehouseSigned ? 'dealDocument.status.warehouseSigned' : DOCUMENT_STATUS_KEYS[status];
 
   return (
     <span className="inline-flex items-start gap-1.5 text-sm text-on-panel-muted">
       <Icon aria-hidden className="mt-0.5 size-4 shrink-0" />
-      {t(statusKey)}
+      {formatDocumentStatus(status, type, t)}
     </span>
   );
 };

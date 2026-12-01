@@ -18,13 +18,14 @@ import type { PrintPageValue } from '../lib/printPageTypes';
 
 interface PrintLabelsProps {
   getPages: () => Promise<readonly PrintPageValue[]> | readonly PrintPageValue[];
+  hint?: string | undefined;
   label: string;
   testId?: string | undefined;
 }
 
 const loadPreview = createCachedModuleLoader(() => import('./PrintLabelsPreview'));
 
-export const PrintLabels = ({ getPages, label, testId = 'print-labels-open' }: PrintLabelsProps): ReactElement => {
+export const PrintLabels = ({ getPages, hint, label, testId = 'print-labels-open' }: PrintLabelsProps): ReactElement => {
   const { load, state } = useChunkLoader(loadPreview);
   const [isOpen, setIsOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -46,7 +47,7 @@ export const PrintLabels = ({ getPages, label, testId = 'print-labels-open' }: P
       <Button data-testid={testId} onClick={handleOpen} pending={state.kind === 'loading'} ref={triggerRef} variant="secondary">
         {label}
       </Button>
-      {isOpen && Preview !== undefined && <Preview getPages={getPages} label={label} onClose={handleClose} />}
+      {isOpen && Preview !== undefined && <Preview getPages={getPages} hint={hint} label={label} onClose={handleClose} />}
       {isOpen && state.kind === 'failed' && (
         <ChunkLoadNotice message={label} onRetry={load} recovery={state.recovery} repeatedMessage={label} />
       )}

@@ -49,3 +49,20 @@ it('renders label details as literal text with the SSCC under its code', async (
   expect(printed.querySelectorAll('img')).toHaveLength(1);
   expect(printed.querySelector('figcaption')?.textContent).toBe(`(00) ${code}`);
 });
+
+it('preserves documents as a structured A4 sheet and escapes user-entered names', async () => {
+  const product = '<img src="https://example.test">';
+  const printed = await renderPages([{
+    heading: 'УПД',
+    kind: 'deal-document',
+    metadata: ['№ 8 от 01.12.2026', 'Демонстрационный документ'],
+    sections: [{ groups: [{ facts: [{ label: 'ИНН', value: '0000000000' }], heading: 'Поставщик' }], heading: 'Реквизиты сторон' }],
+    table: { columns: ['Наименование', 'Количество'], heading: 'Товары', rows: [[product, '2 шт.']] },
+  }]);
+
+  expect(printed.querySelector('style')?.textContent).toContain('size: 210mm 297mm; margin: 15mm');
+  expect(printed.querySelector('thead')?.textContent).toBe('НаименованиеКоличество');
+  expect(printed.querySelector('tbody td')?.textContent).toBe(product);
+  expect(printed.querySelector('img')).toBeNull();
+  expect(printed.querySelector('section dl')?.textContent).toBe('ИНН0000000000');
+});

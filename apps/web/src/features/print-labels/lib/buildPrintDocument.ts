@@ -7,6 +7,10 @@ import type {
 import type { PrintPageValue } from './printPageTypes';
 
 import { generatePrintCodes } from './generatePrintCodes';
+import {
+  appendDealPrintContent,
+  dealPrintStyles,
+} from './renderDealPrintSheet';
 
 interface PrintSheetValue {
   height: number;
@@ -24,11 +28,11 @@ const UNIT_CODE_SCALE = 0.25;
 
 const toPrintCodes = (page: PrintPageValue, base: URL): PrintCodeValue[] => {
   const qr: PrintCodeValue[] = page.address === undefined ? [] : [{ kind: 'qr', text: toAppUrl(page.address, base) }];
-  return page.kind === 'document' ? qr : [...qr, { kind: page.kind === 'unit' ? 'sscc' : 'address', text: page.code }];
+  return 'code' in page ? [...qr, { kind: page.kind === 'unit' ? 'sscc' : 'address', text: page.code }] : qr;
 };
 
 const chooseSheet = (kind: PrintPageValue['kind'], width: number): PrintSheetValue => {
-  if (kind === 'document') {
+  if (kind === 'document' || kind === 'deal-document') {
     return DOCUMENT_SHEET;
   }
   if (kind === 'unit') {
@@ -108,6 +112,12 @@ const appendPage = (
   }
   article.append(top);
 
+  if (page.kind === 'deal-document') {
+    appendDealPrintContent(article, top, page);
+    printDocument.body.append(article);
+    return;
+  }
+
   if (page.details.length > 0) {
     const details = printDocument.createElement('div');
     details.className = 'details';
@@ -158,7 +168,7 @@ export const buildPrintDocument = async (
   let offset = 0;
   const encodedPages = pages.map((page) => {
     const qr = page.address === undefined ? undefined : codes[offset++];
-    const linear = page.kind === 'document' ? undefined : codes[offset++];
+    const linear = 'code' in page ? codes[offset++] : undefined;
     return { linear, page, qr };
   });
   const width = encodedPages.reduce((widest, { linear }) => Math.max(widest, linear?.width ?? 0), 0);
@@ -166,7 +176,7 @@ export const buildPrintDocument = async (
   for (const { linear, page, qr } of encodedPages) {
     appendPage(printDocument, page, qr, linear, sheet);
   }
-  style.textContent = createStyles(sheet);
+  style.textContent = kind === 'deal-document' ? dealPrintStyles : createStyles(sheet);
   printDocument.head.append(style);
 
   return `<!doctype html>${printDocument.documentElement.outerHTML}`;

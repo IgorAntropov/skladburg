@@ -52,7 +52,7 @@ export const CreateWarehouseFormBody = ({ onCancel, onCreated, places }: CreateW
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLFormElement>): void => {
-    if (event.key !== 'Escape' || event.defaultPrevented || isCancelBlocked) {
+    if (event.key !== 'Escape' || event.defaultPrevented || event.nativeEvent.isComposing || isCancelBlocked) {
       return;
     }
 

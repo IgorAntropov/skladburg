@@ -41,7 +41,7 @@ export const ProfileSections = ({ currentSection, sections }: ProfileSectionsPro
       <DropdownMenuLabel>{t('app.nav.label')}</DropdownMenuLabel>
       <DropdownMenuRadioGroup label={t('app.nav.label')} onValueChange={handleSectionChange} value={currentSection}>
         {sections.map(section => (
-          <DropdownMenuRadioItem indicatorPlacement="none" key={section} value={section}>
+          <DropdownMenuRadioItem indicatorPlacement="none" key={section} testId={`profile-section-${section}`} value={section}>
             <span className={SECTION_LABEL_CLASS_NAME}>{t(getSectionTitleKey(section))}</span>
           </DropdownMenuRadioItem>
         ))}

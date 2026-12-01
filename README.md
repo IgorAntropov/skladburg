@@ -129,6 +129,8 @@ DEV_HTTPS_KEY_FILE=/Users/<логин>/.config/skladburg-dev-cert/dev-key.pem
 
 Демо публикуется на GitHub Pages по адресу `https://igorantropov.github.io/skladburg/`. Каждый push в `main` запускает GitHub Actions (`.github/workflows/pages.yml`): сначала `pnpm lint`, `pnpm test` и `pnpm build`, затем, если всё зелёное, сборка из `apps/web/dist` уходит на Pages. Запустить публикацию можно и вручную со вкладки Actions.
 
+Стартовая страница с четырьмя документами демо доступна по пути `/skladburg/demo/`. Ссылка «Открыть демо» ведёт в приложение по корневому адресу.
+
 Один раз в репозитории: Settings → Pages → Build and deployment → Source — GitHub Actions.
 
 Тексты лицензий сторонних пакетов, которые попали в сборку, лежат рядом с приложением: `https://igorantropov.github.io/skladburg/third-party-licenses.txt`. Сборка падает, если лицензия пакета не из разрешённых или у пакета нет текста лицензии. Запасные тексты для пакетов без собственного файла лежат в `apps/web/build-licenses/fallback-texts/`.

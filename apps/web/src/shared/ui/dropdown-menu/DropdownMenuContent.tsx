@@ -25,6 +25,7 @@ interface DropdownMenuContentProps {
   align?: 'center' | 'end' | 'start' | undefined;
   children: ReactNode;
   label: string;
+  surface?: 'glass' | 'solid' | undefined;
   testId?: string | undefined;
   width?: 'auto' | 'profile' | undefined;
 }
@@ -33,10 +34,16 @@ export const DropdownMenuContent = ({
   align = 'start',
   children,
   label,
+  surface = 'solid',
   testId,
   width = 'auto',
 }: DropdownMenuContentProps): ReactElement => {
   const closeMenu = use(DropdownMenuCloseContext);
+  const contentClassName = cn(
+    DROPDOWN_MENU_CONTENT_CLASS_NAME,
+    DROPDOWN_MENU_CONTENT_WIDTH_CLASS_NAMES[width],
+    surface === 'glass' && 'navigation-glass-menu',
+  );
 
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
     if (event.key !== 'Tab') {
@@ -54,7 +61,7 @@ export const DropdownMenuContent = ({
         align={align}
         aria-label={label}
         aria-labelledby={undefined}
-        className={cn(DROPDOWN_MENU_CONTENT_CLASS_NAME, DROPDOWN_MENU_CONTENT_WIDTH_CLASS_NAMES[width])}
+        className={contentClassName}
         collisionPadding={COLLISION_PADDING_PX}
         data-testid={testId}
         onKeyDown={handleKeyDown}

@@ -925,6 +925,41 @@ const readWorstRatio = (foreground: RgbaColorValue, backdrops: readonly RgbaColo
   return Math.min(...backdrops.map(backdrop => contrastRatio(foreground, backdrop)));
 };
 
+const readNavigationGlassBackdrops = (theme: ThemeNameValue, opacityToken: string): RgbaColorValue[] => {
+  const opacity = tokens[theme].get(opacityToken);
+
+  if (!opacity?.endsWith('%')) {
+    throw new Error(`Missing navigation glass percentage ${opacityToken} for ${theme}`);
+  }
+
+  const glass = { ...readColor(theme, 'panel-solid'), alpha: Number.parseFloat(opacity) / 100 };
+  return ['#000000', '#ffffff'].map(background => compositeOver(glass, parseWorldBackground(background)));
+};
+
+describe('navigation glass contrast', () => {
+  it.each(THEME_NAMES)('keeps navigation labels and selection readable in the %s theme', (theme) => {
+    const glass = readNavigationGlassBackdrops(theme, '--navigation-glass-opacity');
+    const track = readColor(theme, 'skeleton');
+    const tracks = glass.map(background => compositeOver(track, background));
+
+    expect(readWorstRatio(readColor(theme, 'on-panel-muted'), glass)).toBeGreaterThanOrEqual(TEXT_THRESHOLD);
+    expect(readWorstRatio(readColor(theme, 'on-panel'), tracks)).toBeGreaterThanOrEqual(TEXT_THRESHOLD);
+    expect(readWorstRatio(readColor(theme, 'indicator'), tracks)).toBeGreaterThanOrEqual(GRAPHIC_THRESHOLD);
+  });
+
+  it.each(THEME_NAMES)('keeps menu text and keyboard focus readable during interaction in the %s theme', (theme) => {
+    const glass = readNavigationGlassBackdrops(theme, '--navigation-menu-glass-opacity');
+    const states = [
+      ...glass,
+      ...['hover', 'line'].flatMap(state => glass.map(background => compositeOver(readColor(theme, state), background))),
+    ];
+
+    expect(readWorstRatio(readColor(theme, 'on-panel-muted'), states)).toBeGreaterThanOrEqual(TEXT_THRESHOLD);
+    expect(readWorstRatio(readColor(theme, 'focus'), states)).toBeGreaterThanOrEqual(GRAPHIC_THRESHOLD);
+    expect(readWorstRatio(readColor(theme, 'indicator'), states)).toBeGreaterThanOrEqual(GRAPHIC_THRESHOLD);
+  });
+});
+
 describe('top bar state contrast', () => {
   it.each(THEME_NAMES)('separates the selected segmented option border from the track in the %s theme', (theme) => {
     const ratio = readWorstRatio(readColor(theme, 'indicator'), readSegmentedTrackBackdrops(theme));

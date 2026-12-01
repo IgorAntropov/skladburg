@@ -266,7 +266,7 @@ export const ProfileMenu = ({
       <DropdownMenuTrigger>
         <ProfileButton busyReason={isResetPending ? 'resetting' : undefined} buttonRef={buttonRef} />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" label={t('profile.menu.label')} testId="profile-menu" width="profile">
+      <DropdownMenuContent align="end" label={t('profile.menu.label')} surface="glass" testId="profile-menu" width="profile">
         <ProfileMenuItems
           {...itemsProps}
           hasScenarioChangeFailed={hasScenarioChangeFailed}

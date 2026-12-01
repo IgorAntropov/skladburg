@@ -18,7 +18,7 @@ import {
 
 import { useSceneCameraStore } from '../../model/useSceneCameraStore';
 
-const GROUP_CLASS_NAME = 'flex items-center gap-1 p-1.5 [--menu-in-y:4px] motion-safe:animate-menu-in';
+const GROUP_CLASS_NAME = 'navigation-glass flex items-center gap-1 p-1.5 [--menu-in-y:4px] motion-safe:animate-menu-in';
 
 const DIVIDER_CLASS_NAME = 'mx-0.5 h-6 w-px shrink-0 bg-line';
 
@@ -62,7 +62,7 @@ export const SceneCameraControlsPanel = (): ReactElement => {
   };
 
   return (
-    <Panel aria-label={t('scene.camera.label')} className={GROUP_CLASS_NAME} role="group">
+    <Panel aria-label={t('scene.camera.label')} className={GROUP_CLASS_NAME} role="group" solid>
       <TooltipGroup>
         <Tooltip content={t('scene.camera.rotateLeft')} shortcut={SHORTCUTS.rotateLeft}>
           <IconButton

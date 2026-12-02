@@ -7,7 +7,6 @@ import { DealStatus } from '@skladburg/contracts/deal/v1/deal';
 
 import { expectNoAxeViolations } from './fixtures/axe.ts';
 import {
-  FOREIGN_NETWORK_SITE,
   GOLDEN_APPLES,
   OWN_NETWORK_SITES,
   PERSONAS,
@@ -33,6 +32,7 @@ import { createDealRobot } from './robots/deal-robot.ts';
 import { createNotificationRobot } from './robots/notification-robot.ts';
 import { createPersonaRobot } from './robots/persona-robot.ts';
 import { createWarehouseRobot } from './robots/warehouse-robot.ts';
+import { TRIP_ORIGIN_WAREHOUSE_ID } from './robots/warehouse-trip-handoff-robot.ts';
 
 const WAREHOUSE_HASH = toObjectHash(toWarehouseRoute(OWN_NETWORK_SITES[0].id));
 const POLICY_ID = 'warehouse-supply-policy';
@@ -134,7 +134,7 @@ test('sends one replenishment order at the exact enabled limit', async ({ browse
   const notice = supplierPage.getByTestId('notification-center-link-open').and(supplierPage.locator(`[href="${dealHash}"]`));
   await expect(notice).toHaveCount(1);
   await notices.close();
-  await supplier.confirm(FOREIGN_NETWORK_SITE.id, true);
+  await supplier.confirm(TRIP_ORIGIN_WAREHOUSE_ID, true);
   await supplier.expectStatus(DealStatus.AGREED);
 });
 

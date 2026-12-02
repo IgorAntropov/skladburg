@@ -144,10 +144,10 @@ it('quotes the seeded order at the exact budget and keeps the same token across 
   const { engine, options, realTime, storage } = await openWorld();
   const client = proposalClient(engine, 'first');
   const otherTab = proposalClient(engine, 'second');
-  const empty = await client.getReplenishmentProposal(KEY, DIRECTOR);
-  expect(empty.proposal).toMatchObject({ calculationToken: '', state: ReplenishmentProposalState.NO_POLICY });
+  const initial = await client.getReplenishmentProposal(KEY, DIRECTOR);
+  expect(initial.proposal).toMatchObject({ policyVersion: 1n, state: ReplenishmentProposalState.READY });
   const preferredCarrierOrganizationId = SeedOrganizationId.CARRIER_1;
-  await savePolicy(engine, 0n, { orderBudget: rub(FULL_PRICE_MINOR), preferredCarrierOrganizationId });
+  await savePolicy(engine, 1n, { orderBudget: rub(FULL_PRICE_MINOR), preferredCarrierOrganizationId });
   const commitCount = storage.commits.length;
   const savedWorld = await storage.load();
   const observed: string[] = [];
@@ -179,7 +179,7 @@ it('quotes the seeded order at the exact budget and keeps the same token across 
       supplierSource: ReplenishmentSupplierSource.PRODUCT_LINK,
     },
     orderQuantityBase: 480_000n,
-    policyVersion: 1n,
+    policyVersion: 2n,
     positionQuantityBase: 240_000n,
     reorderPointQuantityBase: 480_000n,
     state: ReplenishmentProposalState.READY,
@@ -188,6 +188,7 @@ it('quotes the seeded order at the exact budget and keeps the same token across 
     warnings: [ReplenishmentProposalWarning.SHORTAGE_BEFORE_ARRIVAL],
   });
   expect(proposal?.calculationToken).toMatch(/^[0-9a-f]{64}$/u);
+  expect(proposal?.calculationToken).not.toBe(initial.proposal?.calculationToken);
   expect((await otherTab.getReplenishmentProposal(KEY, BUYER)).proposal).toEqual(proposal);
   realTime.advance(15_000);
   const later = (await client.getReplenishmentProposal(KEY, DIRECTOR)).proposal;
@@ -199,24 +200,24 @@ it('quotes the seeded order at the exact budget and keeps the same token across 
   const reopened = await createEngine(options);
   expect((await proposalClient(reopened).getReplenishmentProposal(KEY, BUYER)).proposal?.calculationToken).toBe(proposal?.calculationToken);
 
-  await savePolicy(reopened, 1n, { orderBudget: rub(FULL_PRICE_MINOR + 1n) });
+  await savePolicy(reopened, 2n, { orderBudget: rub(FULL_PRICE_MINOR + 1n) });
   const amended = (await proposalClient(reopened).getReplenishmentProposal(KEY, DIRECTOR)).proposal;
   expect(amended?.state).toBe(ReplenishmentProposalState.READY);
   expect(amended?.calculationToken).not.toBe(proposal?.calculationToken);
-  await savePolicy(reopened, 2n, { orderBudget: rub(FULL_PRICE_MINOR - 1n) });
+  await savePolicy(reopened, 3n, { orderBudget: rub(FULL_PRICE_MINOR - 1n) });
   const blocked = (await proposalClient(reopened).getReplenishmentProposal(KEY, DIRECTOR)).proposal;
-  expect(blocked).toMatchObject({ calculationToken: '', offer: { quote: { total: rub(FULL_PRICE_MINOR) } }, policyVersion: 3n,
+  expect(blocked).toMatchObject({ calculationToken: '', offer: { quote: { total: rub(FULL_PRICE_MINOR) } }, policyVersion: 4n,
     state: ReplenishmentProposalState.BUDGET_EXCEEDED });
 });
 
 it('explains minimum and step separately and detects an expired current price list', async () => {
   const world = await openWorld();
-  await savePolicy(world.engine, 0n, { targetStockDays: 5 });
+  await savePolicy(world.engine, 1n, { targetStockDays: 5 });
   const client = proposalClient(world.engine);
   const minimum = (await client.getReplenishmentProposal(KEY, DIRECTOR)).proposal;
   expect(minimum).toMatchObject({ excessQuantityBase: 120_000n, neededQuantityBase: 360_000n, orderQuantityBase: 480_000n,
     warnings: [ReplenishmentProposalWarning.SHORTAGE_BEFORE_ARRIVAL, ReplenishmentProposalWarning.MINIMUM_ORDER] });
-  await savePolicy(world.engine, 1n, { targetStockDays: 7 });
+  await savePolicy(world.engine, 2n, { targetStockDays: 7 });
   const step = (await client.getReplenishmentProposal(KEY, DIRECTOR)).proposal;
   expect(step).toMatchObject({ excessQuantityBase: 360_000n, neededQuantityBase: 600_000n, orderQuantityBase: 960_000n,
     warnings: [ReplenishmentProposalWarning.SHORTAGE_BEFORE_ARRIVAL, ReplenishmentProposalWarning.ORDER_STEP] });
@@ -234,7 +235,7 @@ it('explains minimum and step separately and detects an expired current price li
 
 it('stops including the same-day manifest at its confirmed ETA and updates the refresh boundary', async () => {
   const world = await openWorld();
-  await savePolicy(world.engine, 0n, {});
+  await savePolicy(world.engine, 1n, {});
   const delayMs = 60_000;
   const engine = await changeWorld(world, (state) => {
     const dealId = nextUuid();
@@ -274,7 +275,7 @@ it('stops including the same-day manifest at its confirmed ETA and updates the r
 
 it('does not combine two shipping warehouses in the same city and withholds exchange terms without a fresh rate', async () => {
   const world = await openWorld();
-  await savePolicy(world.engine, 0n, {});
+  await savePolicy(world.engine, 1n, {});
   const withoutDelivery = await changeWorld(world, (state) => {
     const terms = state.get('salesTerms', SUPPLIER);
     if (terms === undefined) {
@@ -315,7 +316,7 @@ it.each([
   { expiresOn: 14, isFulfillable: false, quantityBase: 480_000n },
 ])('matches deal confirmation for a whole unit of $quantityBase g expiring on October $expiresOn', async (testCase) => {
   const world = await openWorld();
-  await savePolicy(world.engine, 0n, {});
+  await savePolicy(world.engine, 1n, {});
   const shipFromWarehouseId = SeedWarehouseId.SUPPLIER_1_WAREHOUSE_2;
   const expectedQuantity = 480_000n;
   const desiredDate = { day: 15, month: 10, year: 2026 };
@@ -388,7 +389,7 @@ it.each([
 
 it('ranks linked suppliers and uses exact closed history or an eligible explicit preference first', async () => {
   const world = await openWorld();
-  await savePolicy(world.engine, 0n, { autoApprovalLimit: rub(7_000_000n) });
+  await savePolicy(world.engine, 1n, { autoApprovalLimit: rub(7_000_000n) });
   const alternateSupplierId = SeedOrganizationId.SUPPLIER_2;
   const historicalDealId = nextUuid();
   const alternateListingId = nextUuid();
@@ -428,7 +429,7 @@ it('ranks linked suppliers and uses exact closed history or an eligible explicit
     state: ReplenishmentProposalState.READY,
   });
   const policy = createClient(ReplenishmentPolicyService, createEngineTransport(alternate, true));
-  await policy.setReplenishmentAutoApproval({ ...KEY, expectedVersion: 1n, idempotencyKey: nextUuid(), isEnabled: true }, DIRECTOR);
+  await policy.setReplenishmentAutoApproval({ ...KEY, expectedVersion: 2n, idempotencyKey: nextUuid(), isEnabled: true }, DIRECTOR);
   const previousDealCount = (await world.storage.load())?.collections.deals.size;
   for (let step = 0; step < 4; step += 1) {
     world.realTime.advance(15_000);
@@ -457,11 +458,11 @@ it('ranks linked suppliers and uses exact closed history or an eligible explicit
   expect(readErrorDetail(await captureError(staleApproval)).params).toMatchObject({
     case: 'validationFailed', value: { violations: [{ fieldPath: 'calculation_token', ruleId: 'replenishment.terms_changed' }] },
   });
-  await savePolicy(equalTotal, 2n, { orderBudget: rub(FULL_PRICE_MINOR - 1n) });
+  await savePolicy(equalTotal, 3n, { orderBudget: rub(FULL_PRICE_MINOR - 1n) });
   expect((await proposalClient(equalTotal).getReplenishmentProposal(KEY, DIRECTOR)).proposal).toMatchObject({
     calculationToken: '', state: ReplenishmentProposalState.BUDGET_EXCEEDED,
   });
-  await savePolicy(equalTotal, 3n, {});
+  await savePolicy(equalTotal, 4n, {});
   const historical = await changeWorld(world, (state) => {
     const id = historicalDealId;
     const source = state.get('warehouses', SeedWarehouseId.SUPPLIER_2_WAREHOUSE_1);
@@ -495,7 +496,7 @@ it('ranks linked suppliers and uses exact closed history or an eligible explicit
     preferredCarrierOrganizationId: SeedOrganizationId.CARRIER_1,
     supplierOrganizationId: alternateSupplierId, supplierSource: ReplenishmentSupplierSource.LAST_SUCCESSFUL_DEAL,
   });
-  await savePolicy(historical, 4n, { preferredSupplierOrganizationId: SUPPLIER });
+  await savePolicy(historical, 5n, { preferredSupplierOrganizationId: SUPPLIER });
   expect((await proposalClient(historical).getReplenishmentProposal(KEY, DIRECTOR)).proposal?.offer).toMatchObject({
     preferredCarrierOrganizationId: '',
     supplierOrganizationId: SUPPLIER, supplierSource: ReplenishmentSupplierSource.PREFERRED,
@@ -506,7 +507,7 @@ it('ranks linked suppliers and uses exact closed history or an eligible explicit
   expect((await proposalClient(fallback).getReplenishmentProposal(KEY, DIRECTOR)).proposal?.offer).toMatchObject({
     supplierOrganizationId: alternateSupplierId, supplierSource: ReplenishmentSupplierSource.LAST_SUCCESSFUL_DEAL,
   });
-  await savePolicy(fallback, 5n, {});
+  await savePolicy(fallback, 6n, {});
   const bothBlocked = await changeWorld(world, (state) => {
     state.delete('deals', historicalDealId);
     const original = findSeedListing(state);

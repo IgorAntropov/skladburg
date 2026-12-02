@@ -642,7 +642,7 @@ describe('createIndexedDbStorage over a database of the previous version', () =>
     const policy = createClient(ReplenishmentPolicyService, transport);
     const proposals = createClient(ReplenishmentProposalService, transport);
     const autoApprovalLimit = rub(5_796_000n);
-    await policy.saveReplenishmentPolicy({ ...pair, expectedVersion: 0n, idempotencyKey: WAREHOUSE_KEY,
+    await policy.saveReplenishmentPolicy({ ...pair, expectedVersion: 1n, idempotencyKey: WAREHOUSE_KEY,
       settings: { autoApprovalLimit, safetyStockDays: 1, targetStockDays: 6 } }, caller);
     const { proposal } = await proposals.getReplenishmentProposal(pair, caller);
     const request = { ...pair, calculationToken: proposal?.calculationToken ?? '', expectedTotal: autoApprovalLimit,
@@ -673,7 +673,7 @@ describe('createIndexedDbStorage over a database of the previous version', () =>
     const pair = { productId, warehouseId };
     const caller = createEngineCaller(initial).options(SeedUserId.ADMIN_1, tenantId);
     const policy = createClient(ReplenishmentPolicyService, createEngineTransport(initial, true));
-    await policy.saveReplenishmentPolicy({ ...pair, expectedVersion: 0n, idempotencyKey: WAREHOUSE_KEY,
+    await policy.saveReplenishmentPolicy({ ...pair, expectedVersion: 1n, idempotencyKey: WAREHOUSE_KEY,
       settings: { safetyStockDays: 1, targetStockDays: 6 } }, caller);
     const saved = await memory.load();
     if (saved === undefined) {

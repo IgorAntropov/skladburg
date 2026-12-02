@@ -49,7 +49,7 @@ export const TRIP_ARRIVAL_ADVANCE_MS = 971 * MINUTE_MS;
 export const TRIP_DEPARTURE_ADVANCE_MS = 71 * MINUTE_MS;
 
 const DOCUMENT_TYPES = [DocumentType.SUPPLY_CONTRACT, DocumentType.SPECIFICATION, DocumentType.INVOICE] as const;
-const DAY_MINUTES = 24 * 60;
+const EXCHANGE_SEED_DATE = '2026-10-12';
 
 interface AgreedExchangeDealValue {
   advanceClock: (elapsedMs: number) => Promise<void>;
@@ -74,6 +74,17 @@ interface ExchangeDealScenarioValue {
   supplier: PersonaValue;
 }
 
+interface ExchangeTripFundingOptionsValue {
+  automaticOfferAmount?: RegExp | undefined;
+  kind: VehicleCargoKind;
+  shipperSide: 'customer' | 'supplier';
+}
+
+interface FundAgreedExchangeTripOptionsValue extends AgreedExchangeDealValue, ExchangeTripFundingOptionsValue {
+  date?: string | undefined;
+  page: Page;
+}
+
 interface FundedExchangeTripValue {
   advanceClock: (elapsedMs: number) => Promise<void>;
   carrierPage: Page;
@@ -82,11 +93,8 @@ interface FundedExchangeTripValue {
   tripAddress: string;
 }
 
-interface FundExchangeTripOptionsValue extends Pick<AgreeExchangeDealOptionsValue, 'context' | 'page'> {
-  automaticOfferAmount?: RegExp | undefined;
-  kind: VehicleCargoKind;
+interface FundExchangeTripOptionsValue extends ExchangeTripFundingOptionsValue, Pick<AgreeExchangeDealOptionsValue, 'context' | 'page'> {
   originWarehouseId?: string | undefined;
-  shipperSide: 'customer' | 'supplier';
 }
 
 const APPLE_EXCHANGE_DEAL: ExchangeDealScenarioValue = {
@@ -138,19 +146,16 @@ export const agreeExchangeDeal = async ({
   return { advanceClock, carrierPage, supplierPage };
 };
 
-export const fundExchangeTrip = async ({
+export const fundAgreedExchangeTrip = async ({
+  advanceClock,
   automaticOfferAmount,
-  context,
+  carrierPage,
+  date = TRANSPORT_DATE,
   kind,
-  originWarehouseId = APPLE_EXCHANGE_DEAL.originWarehouseId,
   page,
   shipperSide,
-}: FundExchangeTripOptionsValue): Promise<FundedExchangeTripValue> => {
-  const { advanceClock, carrierPage, supplierPage } = await agreeExchangeDeal({
-    context,
-    page,
-    scenario: { ...APPLE_EXCHANGE_DEAL, originWarehouseId },
-  });
+  supplierPage,
+}: FundAgreedExchangeTripOptionsValue): Promise<FundedExchangeTripValue> => {
   const customer = createDealRobot(page);
   const supplier = createDealRobot(supplierPage);
   const customerFolder = createDealFolderRobot(page);
@@ -159,7 +164,7 @@ export const fundExchangeTrip = async ({
   const shipperPage = shipperSide === 'customer' ? page : supplierPage;
   const shipperTransport = createTransportRobot(shipperPage);
 
-  const requestAddress = await shipperTransport.publishRequest(kind);
+  const requestAddress = await shipperTransport.publishRequest(kind, { date });
   await carrierTransport.openListedRequest(requestAddress);
   const carrierRequest = carrierPage.getByTestId('transport-request-inspector');
   await expect(carrierRequest).not.toContainText(PERSONAS.freshCustomer.organizationName);
@@ -177,7 +182,7 @@ export const fundExchangeTrip = async ({
   const tripAddress = await carrierTransport.openSelectedTrip();
   await carrierTransport.expectTripStatus(TripStatus.AWAITING_CONFIRMATION);
   await carrierTransport.confirmOrder();
-  await carrierTransport.assignTrip();
+  await carrierTransport.assignTrip(date);
   await carrierTransport.expectTripStatus(TripStatus.ASSIGNED);
   await carrierTransport.expectTemperature(false);
 
@@ -203,10 +208,20 @@ export const fundExchangeTrip = async ({
   const shipTrip = async (confirmShipment = supplierFolder.markShipped): Promise<void> => {
     const elapsedWaitingForOffer = automaticOfferAmount === undefined ? 0 : TRANSPORT_BOT_WAIT_MS;
 
-    await advanceClock(DAY_MINUTES * MINUTE_MS - elapsedWaitingForOffer);
+    await advanceClock(Date.parse(date) - Date.parse(EXCHANGE_SEED_DATE) - elapsedWaitingForOffer);
     await confirmShipment();
     await carrierTransport.expectTripStatus(TripStatus.LOADED);
   };
 
   return { advanceClock, carrierPage, shipTrip, supplierPage, tripAddress };
+};
+
+export const fundExchangeTrip = async ({
+  context,
+  originWarehouseId = APPLE_EXCHANGE_DEAL.originWarehouseId,
+  page,
+  ...options
+}: FundExchangeTripOptionsValue): Promise<FundedExchangeTripValue> => {
+  const agreed = await agreeExchangeDeal({ context, page, scenario: { ...APPLE_EXCHANGE_DEAL, originWarehouseId } });
+  return fundAgreedExchangeTrip({ ...agreed, ...options, page });
 };

@@ -93,11 +93,10 @@ test('saves stock policy and reconciles two drafts across tabs', async ({ browse
   await createAssistantRobot(page).dismissReplica('digest');
   await createTopBarRobot(page).expectDocumentTheme(theme);
   await openPolicy(page);
-  await expect(policy.getByTestId(`${POLICY_TEST_ID}-empty`)).toBeVisible();
+  await expectSavedDays(policy, 6, 1);
+  await expect(policyValue(policy, 'budget')).toHaveText('57\u00a0960\u00a0₽');
   await edit.click();
   await expect(form).toBeVisible();
-  await policyInput(form, 'target').fill('6');
-  await policyInput(form, 'safety').fill('1');
   await policySelect(form, 'supplier').selectOption(SUPPLIER.id);
   await policySelect(form, 'carrier').selectOption(CARRIER.id);
   await policyInput(form, 'budget').fill('125000');

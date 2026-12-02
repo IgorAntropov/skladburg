@@ -20,7 +20,10 @@ import {
 } from '@skladburg/contracts/notification/v1/notification';
 import { ProfileKind } from '@skladburg/contracts/organization/v1/organization';
 import { organizationChannel } from '@skladburg/contracts/runtime';
-import { ReplenishmentPolicyService } from '@skladburg/contracts/wms/v1/replenishment_policy';
+import {
+  ReplenishmentAutoApprovalStatus,
+  ReplenishmentPolicyService,
+} from '@skladburg/contracts/wms/v1/replenishment_policy';
 import {
   type ApproveReplenishmentProposalRequest,
   ReplenishmentApprovalMode,
@@ -83,9 +86,6 @@ const openApprovalWorld = async (openEngine: typeof createEngine = createEngine)
   const storage = createSpyStorage();
   const options = { epoch: 'approval', isDemoWarehouseEnabled: true, realTime: createFakeRealTime(), storage };
   const engine = await openEngine(options);
-  const policies = createClient(ReplenishmentPolicyService, createEngineTransport(engine, true));
-  await policies.saveReplenishmentPolicy({ ...PAIR, expectedVersion: 0n, idempotencyKey: nextUuid(),
-    settings: { safetyStockDays: 1, targetStockDays: 6 } }, DIRECTOR);
   return { engine, options, storage };
 };
 
@@ -106,6 +106,27 @@ const readToken = async (engine: IDemoEngine): Promise<string> => {
   }
   return proposal.calculationToken;
 };
+
+it('starts with a manual quote, preserves edited policy on restart and restores the default on reset', async () => {
+  const { engine, options } = await openApprovalWorld();
+  const client = (current: IDemoEngine): Client<typeof ReplenishmentPolicyService> =>
+    createClient(ReplenishmentPolicyService, createEngineTransport(current, true));
+  const initialPolicy = {
+    autoApprovalStatus: ReplenishmentAutoApprovalStatus.OFF,
+    settings: { orderBudget: FULL_PRICE, safetyStockDays: 1, targetStockDays: 6 },
+    version: 1n,
+  };
+  expect((await client(engine).getReplenishmentPolicy(PAIR, DIRECTOR)).policy).toMatchObject(initialPolicy);
+  await expect(readToken(engine)).resolves.not.toBe('');
+  await client(engine).saveReplenishmentPolicy({ ...PAIR, expectedVersion: 1n, idempotencyKey: nextUuid(),
+    settings: { orderBudget: rub(5_795_999n), safetyStockDays: 1, targetStockDays: 6 } }, DIRECTOR);
+  const reopened = await createEngine(options);
+  const { proposal } = await proposals(reopened).getReplenishmentProposal(PAIR, DIRECTOR);
+  expect(proposal?.state).toBe(ReplenishmentProposalState.BUDGET_EXCEEDED);
+  await reopened.reset('approval-reset');
+  expect((await client(reopened).getReplenishmentPolicy(PAIR, DIRECTOR)).policy).toMatchObject(initialPolicy);
+  await expect(readToken(reopened)).resolves.not.toBe('');
+});
 
 it('submits once across tabs and reopens the same normal deal using the accepted token', async () => {
   const { engine, options, storage } = await openApprovalWorld();
@@ -135,7 +156,7 @@ it('submits once across tabs and reopens the same normal deal using the accepted
   const { deal } = await deals.getDeal({ dealId: accepted.dealId }, SUPPLIER);
   expect(deal).toMatchObject({
     deliveryTotal: rub(1_524_000n), desiredDate: { day: 15, month: 10, year: 2026 }, goodsTotal: rub(4_272_000n),
-    shipFromWarehouseId: SeedWarehouseId.SUPPLIER_1_WAREHOUSE_1, source: DealSource.AUTO_ORDER, status: DealStatus.SUBMITTED,
+    shipFromWarehouseId: SeedWarehouseId.SUPPLIER_1_WAREHOUSE_2, source: DealSource.AUTO_ORDER, status: DealStatus.SUBMITTED,
     transitions: [{ actorSide: ProfileKind.CUSTOMER, from: DealStatus.DRAFT, to: DealStatus.SUBMITTED }], version: 2,
   });
   expect(deal?.deadlines?.confirmationDueAt).toBeDefined();
@@ -145,10 +166,10 @@ it('submits once across tabs and reopens the same normal deal using the accepted
     && message.params.value.notice === DealNotice.RECEIVED)).toHaveLength(1);
 
   const confirm = { dealId: accepted.dealId, expectedVersion: 2, goodsTotal: deal?.goodsTotal, idempotencyKey: nextUuid() };
-  const wrongOrigin = { ...confirm, shipFromWarehouseId: SeedWarehouseId.SUPPLIER_1_WAREHOUSE_2 };
+  const wrongOrigin = { ...confirm, shipFromWarehouseId: SeedWarehouseId.SUPPLIER_1_WAREHOUSE_1 };
   const wrong = await captureError(deals.confirmDeal(wrongOrigin, SUPPLIER));
   expect(readErrorDetail(wrong).code).toBe(ErrorCode.VALIDATION_FAILED);
-  const confirmed = await deals.confirmDeal({ ...confirm, shipFromWarehouseId: SeedWarehouseId.SUPPLIER_1_WAREHOUSE_1 }, SUPPLIER);
+  const confirmed = await deals.confirmDeal({ ...confirm, shipFromWarehouseId: SeedWarehouseId.SUPPLIER_1_WAREHOUSE_2 }, SUPPLIER);
   expect(confirmed.deal?.status).toBe(DealStatus.AGREED);
 });
 

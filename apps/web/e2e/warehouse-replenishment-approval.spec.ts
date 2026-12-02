@@ -1,13 +1,9 @@
-import type {
-  Locator,
-  Page,
-} from '@playwright/test';
+import type { Locator } from '@playwright/test';
 
 import { DealStatus } from '@skladburg/contracts/deal/v1/deal';
 
 import { expectNoAxeViolations } from './fixtures/axe.ts';
 import {
-  FOREIGN_NETWORK_SITE,
   GOLDEN_APPLES,
   OWN_NETWORK_SITES,
   PERSONAS,
@@ -37,7 +33,7 @@ import { createNotificationRobot } from './robots/notification-robot.ts';
 import { createPersonaRobot } from './robots/persona-robot.ts';
 import { createSceneRobot } from './robots/scene-robot.ts';
 import { createTopBarRobot } from './robots/top-bar-robot.ts';
-import { createWarehouseRobot } from './robots/warehouse-robot.ts';
+import { TRIP_ORIGIN_WAREHOUSE_ID } from './robots/warehouse-trip-handoff-robot.ts';
 import {
   readWorkerRequestGate,
   releaseWorkerRequest,
@@ -47,24 +43,10 @@ import {
 const SITE = OWN_NETWORK_SITES[0];
 const WAREHOUSE_HASH = toObjectHash(toWarehouseRoute(SITE.id));
 const PROPOSAL_HASH = `${WAREHOUSE_HASH}/replenishment/8e000006-0000-4000-8000-000000000001`;
-const POLICY_TEST_ID = 'warehouse-supply-policy';
 const PROPOSAL_TEST_ID = 'warehouse-replenishment-proposal';
 const APPROVE_METHOD = '/wms.v1.ReplenishmentProposalService/ApproveReplenishmentProposal';
 const DEAL_HASH = /^#\/deals\/[\da-f-]{36}$/u;
 const NOTIFICATION_INTERVAL_MS = 60_000;
-
-const savePolicy = async (page: Page): Promise<void> => {
-  await createWarehouseRobot(page).openStockForecast();
-  await page.getByTestId(`${POLICY_TEST_ID}-open`).click();
-  const policy = page.getByTestId(POLICY_TEST_ID);
-  await policy.getByTestId(`${POLICY_TEST_ID}-edit`).click();
-  await policy.getByTestId(`${POLICY_TEST_ID}-target`).locator('input').fill('6');
-  await policy.getByTestId(`${POLICY_TEST_ID}-safety`).locator('input').fill('1');
-  await policy.getByTestId(`${POLICY_TEST_ID}-budget`).locator('input').fill('57960');
-  await policy.getByTestId(`${POLICY_TEST_ID}-save`).click();
-  await expect(policy.getByTestId(`${POLICY_TEST_ID}-saved`)).toBeVisible();
-  await policy.getByTestId(`${POLICY_TEST_ID}-close`).click();
-};
 
 const expectReady = async (proposal: Locator): Promise<void> => {
   await expect(proposal).toHaveAttribute('data-state', 'ready');
@@ -113,7 +95,6 @@ test('approves replenishment once and confirms the same deal as the supplier', a
   }
   await page.screenshot({ path: testInfo.outputPath(`warehouse-replenishment-coverage-${theme}.png`) });
   await network.openWarehouse();
-  await savePolicy(page);
 
   await colleaguePersona.openAsPersona(WAREHOUSE_HASH, PERSONAS.freshCustomer.id);
   await colleagueAssistant.dismissReplica('digest');
@@ -171,7 +152,7 @@ test('approves replenishment once and confirms the same deal as the supplier', a
   await supplierNotices.open();
   await expect(supplierPage.getByTestId('notification-center-link-open').and(supplierPage.locator(`[href="${dealHash}"]`))).toHaveCount(1);
   await supplierNotices.close();
-  await supplier.confirm(FOREIGN_NETWORK_SITE.id, true);
+  await supplier.confirm(TRIP_ORIGIN_WAREHOUSE_ID, true);
   await supplier.expectStatus(DealStatus.AGREED);
   await buyerDeal.click();
   await buyerNavigation.expectAddress(dealHash);

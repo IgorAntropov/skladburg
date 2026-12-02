@@ -6,6 +6,7 @@ import {
   BaseUnit,
   ProductSchema,
 } from '@skladburg/contracts/catalog/v1/catalog';
+import { ReplenishmentPolicySchema } from '@skladburg/contracts/wms/v1/replenishment_policy';
 import {
   HandlingUnitKind,
   PostOpeningStockRequestSchema,
@@ -19,10 +20,12 @@ import {
   toCalendarDate,
 } from '../calendar/index';
 import { createDomainErrors } from '../errors/index';
+import { rub } from '../modules/deals/dealRules';
 import {
   applyOpeningStockPlan,
   planOpeningStock,
 } from '../modules/wms/openingStockPlan';
+import { writeReplenishmentPolicy } from '../modules/wms/replenishmentPolicyRecords';
 import { createRandom } from '../ports/index';
 import { createEngineState } from '../state/index';
 import {
@@ -66,6 +69,13 @@ export const seedWarehouseStockForecast = (snapshot: EngineSnapshotValue): Engin
       supplierOrganizationId: supplier.tenantId,
       supplierProductId: supplier.id,
     });
+    writeReplenishmentPolicy(transaction, create(ReplenishmentPolicySchema, {
+      organizationId: seed.tenantId,
+      productId: seed.productId,
+      settings: { orderBudget: rub(5_796_000n), safetyStockDays: 1, targetStockDays: 6 },
+      version: 1n,
+      warehouseId: seed.warehouseId,
+    }));
     const plan = planOpeningStock(transaction, errors, seed.tenantId, seed.warehouseId, [create(PostOpeningStockRequestSchema, {
       cellId: seed.cellId,
       kind: HandlingUnitKind.PALLET,
@@ -90,7 +100,7 @@ export const seedWarehouseStockForecast = (snapshot: EngineSnapshotValue): Engin
   }
 
   const collections = { ...snapshot.collections };
-  for (const name of ['products', 'productLinks', 'stockBalances', 'stockBatches', 'stockMovements'] as const) {
+  for (const name of ['products', 'productLinks', 'replenishmentPolicies', 'stockBalances', 'stockBatches', 'stockMovements'] as const) {
     collections[name] = new Map([...collections[name], ...(changeSet.puts[name] ?? [])]);
   }
   return { ...snapshot, collections, meta: changeSet.meta };

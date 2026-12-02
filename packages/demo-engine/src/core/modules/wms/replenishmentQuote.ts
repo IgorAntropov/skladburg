@@ -55,6 +55,7 @@ import {
 
 export interface ReplenishmentQuoteOptionValue extends ReplenishmentQuoteListingValue {
   demand?: ProposalDemandValue | undefined;
+  hasWmsPicking?: boolean | undefined;
   leadDays?: number | undefined;
   orderQuantityBase?: bigint | undefined;
   quote?: QuoteValue | undefined;
@@ -159,7 +160,8 @@ const readOption = (
   if (quote?.etaDate === undefined) {
     return { ...withDemand, state: ReplenishmentProposalState.QUOTE_UNAVAILABLE };
   }
-  if (runtime.wmsOutboundWarehouseIds?.has(shipFrom.id) === true && planOutboundStock(
+  const hasWmsPicking = runtime.wmsOutboundWarehouseIds?.has(shipFrom.id) === true;
+  if (hasWmsPicking && planOutboundStock(
     runtime.read,
     runtime,
     { desiredDate: quote.etaDate, supplierOrganizationId: listing.supplier.id },
@@ -171,6 +173,7 @@ const readOption = (
   }
   return {
     ...withDemand,
+    hasWmsPicking,
     quote,
     state: input.orderBudgetMinor !== undefined && quote.totalMinor > input.orderBudgetMinor
       ? ReplenishmentProposalState.BUDGET_EXCEEDED
@@ -224,6 +227,7 @@ const compareOptions = (first: ReplenishmentQuoteOptionValue, second: Replenishm
     return first.quote.totalMinor < second.quote.totalMinor ? -1 : 1;
   }
   return first.route.distanceKm - second.route.distanceKm || compareIds(first.listing.id, second.listing.id)
+    || Number(second.hasWmsPicking ?? false) - Number(first.hasWmsPicking ?? false)
     || compareIds(first.shipFrom.id, second.shipFrom.id);
 };
 

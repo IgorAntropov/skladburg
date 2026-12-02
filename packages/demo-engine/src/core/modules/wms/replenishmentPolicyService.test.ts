@@ -159,8 +159,16 @@ it('creates one policy, returns the original idempotent result and publishes onl
 
 it('serializes simultaneous creates and edits against the expected version', async () => {
   const storage = createSpyStorage();
-  const engine = await createEngine({ epoch: 'replenishment', isDemoWarehouseEnabled: true, realTime: createFakeRealTime(), storage });
+  const options = { epoch: 'replenishment', isDemoWarehouseEnabled: true, realTime: createFakeRealTime(), storage };
+  await createEngine(options);
+  const snapshot = await storage.load();
+  if (snapshot === undefined) {
+    throw new Error('Expected the seeded world');
+  }
+  await storage.replaceAll({ ...snapshot, collections: { ...snapshot.collections, replenishmentPolicies: new Map() } });
+  const engine = await createEngine(options);
   const client = createClient(ReplenishmentPolicyService, createEngineTransport(engine, true));
+  expect((await client.getReplenishmentPolicy(PAIR, DIRECTOR)).policy).toBeUndefined();
   const events: Event[] = [];
   const subscription = engine.subscribe(organizationChannel(tenantId), new Headers(DIRECTOR.headers), (batch) => {
     events.push(...batch);
@@ -187,15 +195,15 @@ it('serializes toggles against settings edits with the same policy version', asy
     storage: createSpyStorage() });
   const client = createClient(ReplenishmentPolicyService, createEngineTransport(engine, true));
   const settings = { ...SETTINGS, autoApprovalLimit: rub(5_796_000n) };
-  await client.saveReplenishmentPolicy({ ...saveRequest(0n, 6), settings }, DIRECTOR);
-  await client.setReplenishmentAutoApproval({ ...PAIR, expectedVersion: 1n, idempotencyKey: nextUuid(), isEnabled: true }, DIRECTOR);
+  await client.saveReplenishmentPolicy({ ...saveRequest(1n, 6), settings }, DIRECTOR);
+  await client.setReplenishmentAutoApproval({ ...PAIR, expectedVersion: 2n, idempotencyKey: nextUuid(), isEnabled: true }, DIRECTOR);
   const outcomes = await Promise.allSettled([
-    client.setReplenishmentAutoApproval({ ...PAIR, expectedVersion: 2n, idempotencyKey: nextUuid(), isEnabled: false }, DIRECTOR),
-    client.saveReplenishmentPolicy({ ...saveRequest(2n, 7), settings: { ...settings, targetStockDays: 7 } }, DIRECTOR),
+    client.setReplenishmentAutoApproval({ ...PAIR, expectedVersion: 3n, idempotencyKey: nextUuid(), isEnabled: false }, DIRECTOR),
+    client.saveReplenishmentPolicy({ ...saveRequest(3n, 7), settings: { ...settings, targetStockDays: 7 } }, DIRECTOR),
   ]);
   const successes = outcomes.filter(outcome => outcome.status === 'fulfilled');
   const conflicts = outcomes.filter(outcome => outcome.status === 'rejected');
-  expect(successes.map(outcome => outcome.value.policy?.version)).toEqual([3n]);
+  expect(successes.map(outcome => outcome.value.policy?.version)).toEqual([4n]);
   expect(conflicts.map(outcome => readErrorDetail(ConnectError.from(outcome.reason)).code)).toEqual([ErrorCode.VERSION_CONFLICT]);
   expect((await client.getReplenishmentPolicy(PAIR, DIRECTOR)).policy).toEqual(successes[0]?.value.policy);
 });

@@ -77,7 +77,7 @@ const openWorld = async (
   const engine = await createEngine(options);
   await createClient(ReplenishmentPolicyService, createEngineTransport(engine, true)).saveReplenishmentPolicy({
     ...PAIR,
-    expectedVersion: 0n,
+    expectedVersion: 1n,
     idempotencyKey: nextUuid(),
     settings: { autoApprovalLimit: rub(limitMinor), orderBudget: rub(budgetMinor), safetyStockDays: 1, targetStockDays: 6 },
   }, DIRECTOR);
@@ -103,7 +103,7 @@ const countManualNotices = async (engine: IDemoEngine): Promise<number> => {
   return inbox.filter(message => message.kind === NotificationKind.REPLENISHMENT_PROPOSAL_READY).length;
 };
 
-const enable = async (engine: IDemoEngine, expectedVersion = 1n): Promise<void> => {
+const enable = async (engine: IDemoEngine, expectedVersion = 2n): Promise<void> => {
   const request = { ...PAIR, expectedVersion, idempotencyKey: nextUuid(), isEnabled: true };
   await policyClient(engine).setReplenishmentAutoApproval(request, DIRECTOR);
 };
@@ -183,7 +183,7 @@ it('marks missing authority immediately, latches it at the tick and requires ren
   });
   world = await authorizeDirector(false);
   const revoked = { autoApprovalReason: ReplenishmentAutoApprovalReason.ACCESS_REVOKED,
-    autoApprovalStatus: ReplenishmentAutoApprovalStatus.REQUIRES_REAUTHORIZATION, version: 2n };
+    autoApprovalStatus: ReplenishmentAutoApprovalStatus.REQUIRES_REAUTHORIZATION, version: 3n };
   const beforeRead = await world.storage.load();
   expect((await policyClient(world.engine).getReplenishmentPolicy(PAIR, DIRECTOR)).policy).toMatchObject(revoked);
   expect(await world.storage.load()).toEqual(beforeRead);
@@ -192,7 +192,7 @@ it('marks missing authority immediately, latches it at the tick and requires ren
   await tickMinute(world);
   expect((await policyClient(world.engine).getReplenishmentPolicy(PAIR, DIRECTOR)).policy).toMatchObject(revoked);
   expect((await world.storage.load())?.collections.replenishmentApprovalReceipts.size).toBe(0);
-  await enable(world.engine, 2n);
+  await enable(world.engine, 3n);
   await tickMinute(world);
   expect((await world.storage.load())?.collections.replenishmentApprovalReceipts.size).toBe(1);
 });

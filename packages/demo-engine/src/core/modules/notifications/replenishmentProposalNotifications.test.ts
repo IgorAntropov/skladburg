@@ -79,7 +79,6 @@ it('posts once per buyer per ready episode, across reads, ticks, changed calcula
     }
   };
 
-  await savePolicy(0n, 5_796_000n);
   const proposal = (): Client<typeof ReplenishmentProposalService> =>
     createClient(ReplenishmentProposalService, createEngineTransport(engine, true));
   await proposal().getReplenishmentProposal(PAIR, BUYER);

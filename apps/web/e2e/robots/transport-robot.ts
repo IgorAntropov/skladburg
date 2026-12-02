@@ -31,7 +31,7 @@ interface PublishRequestOptionsValue {
 }
 
 interface TransportRobotValue {
-  assignTrip: () => Promise<void>;
+  assignTrip: (date: string) => Promise<void>;
   confirmOrder: () => Promise<void>;
   expectAssignmentRejected: () => Promise<void>;
   expectCarrierPayout: (amount?: RegExp) => Promise<void>;
@@ -83,9 +83,9 @@ export const createTransportRobot = (page: Page): TransportRobotValue => {
   };
 
   return {
-    async assignTrip(): Promise<void> {
+    async assignTrip(date): Promise<void> {
       await openAssignment();
-      await submitAssignment(VEHICLE_ID, DRIVER_ID);
+      await submitAssignment(VEHICLE_ID, DRIVER_ID, date);
     },
     async confirmOrder(): Promise<void> {
       await tripInspector.getByTestId('transport-order-confirm').click();

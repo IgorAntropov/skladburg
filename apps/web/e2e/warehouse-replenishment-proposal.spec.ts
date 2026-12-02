@@ -110,18 +110,8 @@ test('calculates a replenishment quote and refreshes it when the budget changes'
   await createTopBarRobot(page).expectDocumentTheme(theme);
   await openForecast(page);
   const proposal = await openProposal(page);
-  await expect(proposal).toHaveAttribute('data-state', 'no-policy');
-  const closeProposal = proposal.getByTestId(`${PROPOSAL_TEST_ID}-close`);
-  await closeProposal.click();
-
-  const policy = await editPolicy(page);
-  await policy.getByTestId(`${POLICY_TEST_ID}-target`).locator('input').fill('6');
-  await policy.getByTestId(`${POLICY_TEST_ID}-safety`).locator('input').fill('1');
-  await expect(policy.getByTestId(`${POLICY_TEST_ID}-supplier`).locator('select')).toHaveValue('');
-  await expect(policy.getByTestId(`${POLICY_TEST_ID}-carrier`).locator('select')).toHaveValue('');
-  await savePolicyBudget(policy, '57960');
-  await openProposal(page);
   await expect(proposal).toHaveAttribute('data-state', 'ready');
+  const closeProposal = proposal.getByTestId(`${PROPOSAL_TEST_ID}-close`);
   await expectQuote(proposal, '5796000');
   await expect(proposal).toHaveAttribute('data-token', /\S+/u);
   const originalToken = (await proposal.getAttribute('data-token')) ?? '';
@@ -145,7 +135,12 @@ test('calculates a replenishment quote and refreshes it when the budget changes'
   await expectQuote(proposal, '5796000');
 
   await closeProposal.click();
-  await savePolicyBudget(await editPolicy(page), '57959');
+  const policy = await editPolicy(page);
+  await expect(policy.getByTestId(`${POLICY_TEST_ID}-target`).locator('input')).toHaveValue('6');
+  await expect(policy.getByTestId(`${POLICY_TEST_ID}-safety`).locator('input')).toHaveValue('1');
+  await expect(policy.getByTestId(`${POLICY_TEST_ID}-supplier`).locator('select')).toHaveValue('');
+  await expect(policy.getByTestId(`${POLICY_TEST_ID}-carrier`).locator('select')).toHaveValue('');
+  await savePolicyBudget(policy, '57959');
   await expect(colleagueProposal).toHaveAttribute('data-state', 'budget-exceeded');
   await openProposal(page);
   for (const panel of [proposal, colleagueProposal]) {

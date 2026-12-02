@@ -134,9 +134,11 @@ const lazyEditRequisitesFeatureFiles: string[] = ['apps/web/src/features/edit-re
 const lazyCatalogFormFiles: string[] = [
   'apps/web/src/pages/catalog/api/editor/**/*.{ts,tsx}',
   'apps/web/src/pages/catalog/api/order/**/*.{ts,tsx}',
+  'apps/web/src/pages/catalog/api/product-form/**/*.{ts,tsx}',
   'apps/web/src/pages/catalog/ui/import/**/*.{ts,tsx}',
   'apps/web/src/pages/catalog/ui/listing-editor/**/*.{ts,tsx}',
   'apps/web/src/pages/catalog/ui/order/OrderForm.tsx',
+  'apps/web/src/pages/catalog/ui/product-form/**/*.{ts,tsx}',
   'apps/web/src/pages/catalog/ui/sales-terms/**/*.{ts,tsx}',
 ];
 const lazyCatalogFormTestFiles: string[] = [
@@ -634,6 +636,16 @@ const catalogImportChunkLazyRestriction: LazyModuleRestrictionValue = {
   regex: '^(?:[.]{1,2}/import(?:/|$)|.*(?:api|ui)/import(?:/|$))',
 };
 
+const catalogProductsChunkLazyRestriction: LazyModuleRestrictionValue = {
+  moduleLabel: 'the catalog products panel chunk',
+  regex: '(^|/)own-products(/|$)',
+};
+
+const catalogProductFormChunkLazyRestriction: LazyModuleRestrictionValue = {
+  moduleLabel: 'the catalog product form chunk',
+  regex: '(^|/)product-form(/|$)',
+};
+
 const orderLauncherLazyRestriction: LazyModuleRestrictionValue = {
   moduleLabel: 'the order launcher chunk',
   regex: '(^|/)orderLauncherEntry$',
@@ -665,6 +677,8 @@ const catalogLazyRestrictions: LazyModuleRestrictionValue[] = [
   orderLauncherLazyRestriction,
   catalogOwnChunkLazyRestriction,
   catalogImportChunkLazyRestriction,
+  catalogProductsChunkLazyRestriction,
+  catalogProductFormChunkLazyRestriction,
   catalogListingEditorChunkLazyRestriction,
   catalogSalesTermsChunkLazyRestriction,
 ];
@@ -1617,6 +1631,18 @@ export default defineConfig(
     ignores: [...webTestFiles, ...sceneSegmentFiles],
     rules: createLazyModuleRules(
       catalogLazyRestrictions.filter(restriction => restriction !== catalogImportChunkLazyRestriction),
+      catalogChunkImportRestrictions,
+    ),
+  },
+  {
+    files: [
+      'apps/web/src/pages/catalog/api/product-form/**/*.{ts,tsx}',
+      'apps/web/src/pages/catalog/lib/product-form/**/*.{ts,tsx}',
+      'apps/web/src/pages/catalog/ui/product-form/**/*.{ts,tsx}',
+    ],
+    ignores: [...webTestFiles, ...sceneSegmentFiles],
+    rules: createLazyModuleRules(
+      catalogLazyRestrictions.filter(restriction => restriction !== catalogProductFormChunkLazyRestriction),
       catalogChunkImportRestrictions,
     ),
   },

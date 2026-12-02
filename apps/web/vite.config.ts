@@ -196,13 +196,39 @@ const LISTING_SHARED_MODULES = [
 ];
 
 const CATALOG_EDIT_SHARED_MODULES = [
+  'src/entities/listing/api/listingKeys.ts',
   'src/entities/listing/api/useOwnListingQuery.ts',
+  'src/entities/listing/api/useSalesTermsQuery.ts',
+  'src/entities/listing/lib/getBaseUnitLabelKey.ts',
   'src/pages/catalog/lib/formatDestinationLabel.ts',
   'src/pages/catalog/model/catalogTextsContext.ts',
   'src/pages/catalog/model/useCatalogTexts.ts',
   'src/pages/catalog/ui/skeleton/OwnListingInspectorSkeleton.tsx',
   'src/pages/catalog/ui/skeleton/OwnTiersSkeleton.tsx',
   'src/pages/catalog/ui/skeleton/OwnWarehousesSkeleton.tsx',
+  'src/pages/catalog/ui/skeleton/SalesTermsCardSkeleton.tsx',
+];
+
+const CATALOG_LAUNCHER_MODULES = [
+  'src/pages/catalog/lib/useChunkLauncher.ts',
+  'src/pages/catalog/model/useEditLauncher.ts',
+];
+
+const CATALOG_LIST_MODULES = [
+  'src/pages/catalog/lib/useDebouncedText.ts',
+  'src/pages/catalog/lib/useFocusNewRows.ts',
+  'src/pages/catalog/ui/CatalogResultList.tsx',
+];
+
+const CATALOG_WAREHOUSE_MODULES = [
+  'src/pages/catalog/api/useOwnWarehouseOptions.ts',
+  'src/pages/catalog/lib/destinationOptions.ts',
+];
+
+const CATALOG_ORDER_MODULES = [
+  'src/entities/listing/api/useShowcaseListingQuery.ts',
+  'src/entities/listing/lib/formatQuantity.ts',
+  'src/pages/catalog/lib/formatListingQuantity.ts',
 ];
 
 const ORGANIZATION_BADGE_MODULES = [
@@ -391,6 +417,10 @@ const MAX_TRANSPORT_TEXTS_GZIP_KILOBYTES = 3.75;
 const MAX_CATALOG_PAGE_GZIP_KILOBYTES = 27.7;
 
 const MAX_CATALOG_OWN_GZIP_KILOBYTES = 31;
+
+const MAX_CATALOG_PRODUCTS_GZIP_KILOBYTES = 36.6;
+
+const MAX_CATALOG_PRODUCT_FORM_GZIP_KILOBYTES = 61.7;
 
 const MAX_CATALOG_IMPORT_GZIP_KILOBYTES = 59.5;
 
@@ -1316,6 +1346,22 @@ const LAZY_ENTRY_BUDGETS = [
   },
   {
     baseline: STARTUP_BASELINE,
+    entries: ['src/pages/catalog/ui/own-products/OwnProductsPanel.tsx'],
+    forbiddenPackages: CATALOG_FORBIDDEN_PACKAGES,
+    isRequired: true,
+    maxGzipKiloBytes: MAX_CATALOG_PRODUCTS_GZIP_KILOBYTES,
+    name: 'catalog-products',
+  },
+  {
+    baseline: STARTUP_BASELINE,
+    entries: ['src/pages/catalog/ui/product-form/CreateProductForm.tsx'],
+    forbiddenPackages: ['@react-three/*', 'three'],
+    isRequired: true,
+    maxGzipKiloBytes: MAX_CATALOG_PRODUCT_FORM_GZIP_KILOBYTES,
+    name: 'catalog-product-form',
+  },
+  {
+    baseline: STARTUP_BASELINE,
     entries: [
       'src/pages/catalog/ui/import/ImportPanel.tsx',
       'src/pages/catalog/i18n/import/ru.ts',
@@ -1498,6 +1544,26 @@ export default defineConfig({
               includeDependenciesRecursively: false,
               name: 'catalog-edit-shared',
               test: (moduleId: string): boolean => CATALOG_EDIT_SHARED_MODULES.some(entry => hasEntryModule([moduleId], entry)),
+            },
+            {
+              includeDependenciesRecursively: false,
+              name: 'catalog-launcher',
+              test: (moduleId: string): boolean => CATALOG_LAUNCHER_MODULES.some(entry => hasEntryModule([moduleId], entry)),
+            },
+            {
+              includeDependenciesRecursively: false,
+              name: 'catalog-list-results',
+              test: (moduleId: string): boolean => CATALOG_LIST_MODULES.some(entry => hasEntryModule([moduleId], entry)),
+            },
+            {
+              includeDependenciesRecursively: false,
+              name: 'catalog-warehouse-options',
+              test: (moduleId: string): boolean => CATALOG_WAREHOUSE_MODULES.some(entry => hasEntryModule([moduleId], entry)),
+            },
+            {
+              includeDependenciesRecursively: false,
+              name: 'catalog-order-shared',
+              test: (moduleId: string): boolean => CATALOG_ORDER_MODULES.some(entry => hasEntryModule([moduleId], entry)),
             },
             {
               includeDependenciesRecursively: false,

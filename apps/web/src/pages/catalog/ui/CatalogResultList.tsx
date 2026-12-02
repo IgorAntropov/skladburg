@@ -16,7 +16,7 @@ interface CatalogResultListProps {
   count: number;
   isBusy: boolean;
   query: CatalogResultQueryValue;
-  testId: 'catalog-own' | 'catalog-showcase';
+  testId: 'catalog-own' | 'catalog-products' | 'catalog-showcase';
 }
 
 interface CatalogResultQueryValue {
@@ -47,7 +47,7 @@ export const CatalogResultList = ({ children, count, isBusy, query, testId }: Ca
         : query.hasNextPage && (
           <Button
             className="self-center"
-            data-testid={testId === 'catalog-own' ? 'catalog-own-show-more' : 'catalog-show-more'}
+            data-testid={testId === 'catalog-showcase' ? 'catalog-show-more' : `${testId}-show-more`}
             onClick={handleMore}
             pending={query.isFetchingNextPage}
             pendingLabel={t('catalog.showcase.moreLoading')}

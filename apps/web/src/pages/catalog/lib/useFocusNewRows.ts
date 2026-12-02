@@ -26,7 +26,7 @@ export const useFocusNewRows = (rowCount: number | undefined): FocusNewRowsValue
     }
 
     firstNewRowIndexRef.current = undefined;
-    listRef.current?.querySelectorAll('a')[index]?.focus();
+    listRef.current?.querySelectorAll<HTMLElement>('a, li[tabindex="-1"]')[index]?.focus();
   }, [rowCount]);
 
   return { expectNewRows, listRef };

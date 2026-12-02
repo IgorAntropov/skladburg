@@ -2256,6 +2256,16 @@ describe('eslint.config.ts with the local rules', () => {
         .toEqual([expect.stringContaining('catalog import panel chunk')]);
     });
 
+    it.each([
+      ['loadOwnProducts.ts', './own-products/OwnProductsPanel', 'catalog products panel chunk'],
+      ['loadCreateProductForm.ts', './product-form/CreateProductForm', 'catalog product form chunk'],
+    ])('keeps the entry imported by %s behind its lazy loader', async (fileName, specifier, message) => {
+      const file = fileURLToPath(new URL(`../../apps/web/src/pages/catalog/ui/${fileName}`, import.meta.url));
+
+      expect(await readLazyMessages(toValueImport(specifier), file)).toEqual([expect.stringContaining(message)]);
+      expect(await readLazyMessages(toDynamicImport(specifier), file)).toEqual([]);
+    });
+
     it('keeps the warehouse receipt form and its hook out of the task list chunk', async () => {
       const file = fileURLToPath(new URL('../../apps/web/src/pages/warehouse/ui/workspace/WarehouseReceiving.tsx', import.meta.url));
       for (const specifier of ['./WarehouseReceiveForm', '../../api/useReceiveUnitForm']) {

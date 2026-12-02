@@ -1,6 +1,7 @@
 import type {
   ChangeEvent,
   ReactElement,
+  ReactNode,
 } from 'react';
 
 import { useMemo } from 'react';
@@ -28,11 +29,12 @@ type OwnListingPagesValue = readonly (readonly OwnListingPairValue[])[];
 
 interface OwnListingsSectionProps {
   focus: ObjectRefValue | undefined;
+  productsAction: ReactNode;
 }
 
 const isCatalogEmpty = (pages: OwnListingPagesValue): boolean => pages.every(page => page.length === 0);
 
-export const OwnListingsSection = ({ focus }: OwnListingsSectionProps): ReactElement => {
+export const OwnListingsSection = ({ focus, productsAction }: OwnListingsSectionProps): ReactElement => {
   const { t } = useCatalogTexts();
   const { appliedText, setText } = useDebouncedText(250);
   const listQuery = useOwnListingsQuery(appliedText);
@@ -61,12 +63,15 @@ export const OwnListingsSection = ({ focus }: OwnListingsSectionProps): ReactEle
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-base leading-6 font-semibold text-on-panel">{title}</h2>
           {ImportPanel === undefined && (
-            <EditLauncherButton
-              data-testid="catalog-import-open"
-              failureMessage={t('catalog.import.openError')}
-              label={t('catalog.import.open')}
-              launcher={launcher}
-            />
+            <div className="flex flex-wrap gap-2">
+              {productsAction}
+              <EditLauncherButton
+                data-testid="catalog-import-open"
+                failureMessage={t('catalog.import.openError')}
+                label={t('catalog.import.open')}
+                launcher={launcher}
+              />
+            </div>
           )}
         </div>
         <CatalogSearchField name="catalog-own-search" onChange={handleSearch} />

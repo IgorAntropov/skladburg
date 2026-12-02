@@ -1,4 +1,7 @@
-import type { ReactElement } from 'react';
+import type {
+  ReactElement,
+  ReactNode,
+} from 'react';
 
 import { useEffect } from 'react';
 
@@ -18,9 +21,10 @@ import { OwnCatalogSkeleton } from './skeleton/OwnCatalogSkeleton';
 
 interface OwnTabSlotProps {
   focus: ObjectRefValue | undefined;
+  productsAction: ReactNode;
 }
 
-export const OwnTabSlot = ({ focus }: OwnTabSlotProps): ReactElement => {
+export const OwnTabSlot = ({ focus, productsAction }: OwnTabSlotProps): ReactElement => {
   const { t: mainT } = useI18n();
   const { t } = useCatalogTexts();
   const { load, state } = useChunkLoader(loadOwnCatalog);
@@ -34,7 +38,7 @@ export const OwnTabSlot = ({ focus }: OwnTabSlotProps): ReactElement => {
 
   return (
     <div className="flex flex-1 flex-col" data-testid="catalog-tab-own">
-      {state.kind === 'loaded' && <state.module.OwnCatalogPanel focus={focus} />}
+      {state.kind === 'loaded' && <state.module.OwnCatalogPanel focus={focus} productsAction={productsAction} />}
       {state.kind === 'failed' && (
         <ChunkLoadNotice
           message={mainT('routing.chunkError.message')}

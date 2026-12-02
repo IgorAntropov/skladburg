@@ -18,7 +18,7 @@ interface NetworkChunkSlotProps<TModule> {
   children: (loadedModule: TModule) => ReactNode;
   isPending?: boolean | undefined;
   loader: CachedModuleLoader<TModule>;
-  loadingLabel: string;
+  loadingLabel?: string | undefined;
   skeleton: ReactNode;
 }
 
@@ -48,7 +48,7 @@ export function NetworkChunkSlot<TModule>({
   }
 
   if (state.kind === 'loading' || isPending) {
-    return <SkeletonGroup isFilled={isSkeletonFilled} label={loadingLabel}>{skeleton}</SkeletonGroup>;
+    return <SkeletonGroup isFilled={isSkeletonFilled} label={loadingLabel ?? t('routing.section.loading')}>{skeleton}</SkeletonGroup>;
   }
 
   return <>{children(state.module)}</>;

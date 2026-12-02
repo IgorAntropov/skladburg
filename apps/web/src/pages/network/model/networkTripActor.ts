@@ -1,3 +1,4 @@
+import type { Trip } from '@skladburg/contracts/logistics/v1/logistics';
 import type { TripStatus } from '@skladburg/contracts/logistics/v1/trip_records';
 
 export interface NetworkTripActorsValue {
@@ -23,6 +24,7 @@ export interface NetworkTripActorValue {
 export interface NetworkTripListValue {
   rows: readonly NetworkTripRowValue[];
   scene: NetworkTripActorsValue | undefined;
+  trips: readonly Trip[] | undefined;
 }
 
 export interface NetworkTripRowValue extends NetworkTripActorValue {

@@ -1,5 +1,8 @@
+import { DealStatus } from '@skladburg/contracts/deal/v1/deal';
+
 import {
   FOREIGN_NETWORK_SITE,
+  GOLDEN_APPLES,
   NETWORK_CITY_COUNT,
   NETWORK_SITE_COUNT,
   OWN_NETWORK_SITES,
@@ -12,14 +15,22 @@ import {
   toSectionHash,
   toSiteRoute,
 } from './fixtures/routes.ts';
-import { test } from './fixtures/test.ts';
+import {
+  expect,
+  test,
+} from './fixtures/test.ts';
+import { createStoreSystemThemeScript } from './fixtures/themePreference.ts';
 import {
   DESKTOP_VIEWPORT,
   PHONE_VIEWPORT,
 } from './fixtures/viewports.ts';
+import { toListingRoute } from './robots/catalog-robot.ts';
+import { createDealRobot } from './robots/deal-robot.ts';
 import { createNavigationRobot } from './robots/navigation-robot.ts';
 import { createNetworkRobot } from './robots/network-robot.ts';
 import { createPersonaRobot } from './robots/persona-robot.ts';
+import { createProfileMenuLocators } from './robots/profile-menu-locators.ts';
+import { createTopBarRobot } from './robots/top-bar-robot.ts';
 
 const [, SECOND_OWN_SITE, KAZAN_SITE] = OWN_NETWORK_SITES;
 
@@ -44,7 +55,73 @@ test.describe('network sites on a desktop', () => {
     await network.tapRow(SECOND_OWN_SITE.id);
 
     await network.expectSiteInspector(SECOND_OWN_SITE);
+    await expect(page.getByTestId('network-inspector')).toHaveCount(1);
     await network.expectRowSelected(SECOND_OWN_SITE.id);
+  });
+
+  test('counts a new purchase and opens its progress within the network', async ({ browserName, page }, testInfo) => {
+    const navigation = createNavigationRobot(page);
+    const network = createNetworkRobot(page);
+    const persona = createPersonaRobot(page);
+    const deal = createDealRobot(page);
+    const theme = browserName === 'webkit' ? 'dark' : 'light';
+    const networkPage = page.getByTestId('page-network');
+    const indicators = networkPage.getByTestId('network-indicators');
+    const openPurchases = indicators.locator('[data-indicator="customerOpen"] [data-value]');
+
+    await page.addInitScript({ content: createStoreSystemThemeScript() });
+    await page.emulateMedia({ colorScheme: theme });
+    await persona.openAsPersona(toSectionHash('network'), PERSONAS.freshCustomer.id);
+    await createTopBarRobot(page).expectDocumentTheme(theme);
+    await navigation.expectSection('network');
+    await expect(openPurchases).toHaveAttribute('data-value', /^\d+$/u);
+    await expect(networkPage.getByTestId('network-inspector')).toHaveCount(0);
+    const initialCount = Number(await openPurchases.getAttribute('data-value'));
+
+    await navigation.openObject(toListingRoute(GOLDEN_APPLES.id));
+    const draftAddress = await deal.createDraft(OWN_NETWORK_SITES[0].id, '480');
+    await navigation.clickSection('network');
+    await navigation.expectSection('network');
+    await expect(openPurchases).toHaveAttribute('data-value', String(initialCount + 1));
+
+    await network.openListTab('deals');
+    const draftRow = networkPage.getByTestId('network-deal-row').filter({ has: page.locator(`[href="${draftAddress}"]`) });
+    const select = draftRow.getByTestId('network-deal-select');
+    const progress = networkPage.getByTestId('network-deal-progress').filter({ visible: true });
+    await select.click();
+    await expect(select).toHaveAttribute('aria-pressed', 'true');
+    await expect(progress.getByTestId('deal-tracker').locator('[aria-current="step"]')).toBeVisible();
+    await navigation.expectAddress(toSectionHash('network'));
+    await page.screenshot({ path: testInfo.outputPath('network-activity-desktop.png') });
+
+    await page.setViewportSize({ height: DESKTOP_VIEWPORT.height, width: 768 });
+    await network.openListTab('deals');
+    await expect(draftRow.getByTestId('network-deal-progress')).toBeVisible();
+    await page.setViewportSize(DESKTOP_VIEWPORT);
+
+    const profile = createProfileMenuLocators(page);
+    await profile.button.click();
+    await profile.getPersonaItem(PERSONAS.constructionSupplier).click();
+    await expect(indicators.locator('[data-indicator="supplierOpen"] [data-value]')).toBeVisible();
+    await expect(openPurchases).toHaveCount(0);
+    await network.openListTab('deals');
+    await expect(draftRow).toHaveCount(0);
+    await expect(progress).toHaveCount(0);
+
+    await page.setViewportSize({ height: PHONE_VIEWPORT.height, width: 320 });
+    await profile.button.click();
+    await profile.getPersonaItem(PERSONAS.freshCustomer).click();
+    await network.openListTab('deals');
+    await expect(select).toHaveAttribute('aria-pressed', 'false');
+    await select.press('Enter');
+    const inlineProgress = draftRow.getByTestId('network-deal-progress');
+    await expect(inlineProgress.getByTestId('deal-tracker')).toBeVisible();
+    await expect(select).toHaveAttribute('aria-pressed', 'true');
+    await page.screenshot({ path: testInfo.outputPath('network-activity-320.png') });
+
+    await inlineProgress.getByRole('link').press('Enter');
+    await navigation.expectAddress(draftAddress);
+    await deal.expectStatus(DealStatus.DRAFT);
   });
 
   test('opens the warehouse section from the inspector of an own site', async ({ page }) => {

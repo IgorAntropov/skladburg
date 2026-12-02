@@ -15,6 +15,10 @@ import { ClipboardList } from 'lucide-react';
 
 import type { ObjectRefValue } from '@/shared/routing';
 
+import {
+  createDealQueryOptions,
+  dealKeys,
+} from '@/entities/deal';
 import { useMapSitesQuery } from '@/entities/network';
 import {
   isPermissionGranted,
@@ -46,8 +50,6 @@ import {
 import { ObjectInspector } from '@/widgets/object-inspector';
 import { ScenePlaceholder } from '@/widgets/scene-viewport';
 
-import { createDealQueryOptions } from '../api/dealQueryOptions';
-import { dealKeys } from '../api/dealQueryScope';
 import { dealsSection } from '../i18n/dealsSection';
 import { getDealCounterpartyId } from '../lib/getDealCounterpartyId';
 import {

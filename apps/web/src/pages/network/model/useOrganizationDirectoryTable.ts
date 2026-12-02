@@ -1,7 +1,6 @@
 import {
   useCallback,
   useId,
-  useMemo,
   useState,
 } from 'react';
 
@@ -32,5 +31,5 @@ export const useOrganizationDirectoryTable = (): OrganizationDirectoryTableValue
     setIsOpen(false);
   }, [requestFocus]);
 
-  return useMemo(() => ({ close, isOpen, open, panelId }), [close, isOpen, open, panelId]);
+  return { close, isOpen, open, panelId };
 };

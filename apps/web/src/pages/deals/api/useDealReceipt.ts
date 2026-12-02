@@ -10,6 +10,7 @@ import {
 
 import type { CommandValue } from '@/shared/api';
 
+import { createDealQueryMeta } from '@/entities/deal';
 import {
   getOrganizationScope,
   useActingContext,
@@ -25,7 +26,6 @@ import {
   requireDealResult,
 } from './commands/dealCommandContext';
 import { useDealConflictRefresh } from './commands/useDealConflictRefresh';
-import { createDealQueryMeta } from './dealQueryScope';
 
 const receiptKey = (organizationId: string | undefined, userId: string | undefined, dealId: string): readonly string[] =>
   ['deal', 'receipt', getOrganizationScope(organizationId), userId ?? '', dealId];

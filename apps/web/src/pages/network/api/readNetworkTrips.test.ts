@@ -70,10 +70,11 @@ it('shares the carrier read across active trips and uses the world clock for the
   });
   const queryClient = createQueryClient({ networkMode: 'always' });
 
-  const { rows, scene } = await readNetworkTrips(runtime.client, queryClient, TEST_ORGANIZATION_ID, new AbortController().signal);
+  const { rows, scene, trips } = await readNetworkTrips(runtime.client, queryClient, TEST_ORGANIZATION_ID, new AbortController().signal);
 
   expect(getOrganizationShowcase).toHaveBeenCalledOnce();
   expect(getWorldClock).toHaveBeenCalledOnce();
+  expect(trips?.map(trip => trip.id)).toEqual(['trip-1', 'trip-2', 'trip-3']);
   expect(rows.map(row => row.id)).toEqual(['trip-1', 'trip-2']);
   expect(rows[0]).toMatchObject({
     brandLabel: 'Демо-перевозчик',
@@ -162,6 +163,7 @@ it('returns an empty result when the transport read is forbidden', async () => {
   await expect(readNetworkTrips(runtime.client, queryClient, TEST_ORGANIZATION_ID, new AbortController().signal)).resolves.toEqual({
     rows: [],
     scene: undefined,
+    trips: undefined,
   });
   expect(getOrganizationShowcase).not.toHaveBeenCalled();
   expect(getWorldClock).not.toHaveBeenCalled();

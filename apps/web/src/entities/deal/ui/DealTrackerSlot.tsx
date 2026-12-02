@@ -6,10 +6,7 @@ import type { ReactElement } from 'react';
 
 import { useEffect } from 'react';
 
-import {
-  useCatalogSection,
-  useI18n,
-} from '@/shared/i18n';
+import { useI18n } from '@/shared/i18n';
 import {
   createCachedModuleLoader,
   useChunkLoader,
@@ -20,8 +17,6 @@ import {
   SkeletonGroup,
 } from '@/shared/ui';
 
-import { dealsSection } from '../i18n/dealsSection';
-
 interface DealTrackerSlotProps {
   deal: Deal;
   receipt: DealReceipt | undefined;
@@ -31,15 +26,14 @@ const loadDealTracker = createCachedModuleLoader(() => import('./DealTracker'));
 
 export const DealTrackerSlot = ({ deal, receipt }: DealTrackerSlotProps): ReactElement => {
   const { t: baseText } = useI18n();
-  const { t } = useCatalogSection(dealsSection);
   const { load, state } = useChunkLoader(loadDealTracker);
 
   useEffect(() => {
     load();
   }, [load]);
 
-  if (state.kind === 'loaded' && t !== undefined) {
-    return <state.module.DealTracker deal={deal} receipt={receipt} t={t} />;
+  if (state.kind === 'loaded') {
+    return <state.module.DealTracker deal={deal} receipt={receipt} />;
   }
   if (state.kind === 'failed') {
     return (

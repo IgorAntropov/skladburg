@@ -11,28 +11,25 @@ import {
   CircleDot,
 } from 'lucide-react';
 
+import { useI18n } from '@/shared/i18n';
 import { cn } from '@/shared/lib/cn';
 
-import type {
-  DealsMessageKeyValue,
-  DealsTranslate,
-} from '../i18n/dealsSection';
+import { catalog } from '../i18n/dealTrackerRu';
 
 interface DealTrackerProps {
   deal: Deal;
   receipt: DealReceipt | undefined;
-  t: DealsTranslate;
 }
 
 const TRACKER_STEPS = [
-  'deals.tracker.order',
-  'deals.tracker.agreement',
-  'deals.tracker.payment',
-  'deals.tracker.shipping',
-  'deals.tracker.transit',
-  'deals.tracker.acceptance',
-  'deals.tracker.settlement',
-] as const satisfies readonly DealsMessageKeyValue[];
+  'dealTracker.order',
+  'dealTracker.agreement',
+  'dealTracker.payment',
+  'dealTracker.shipping',
+  'dealTracker.transit',
+  'dealTracker.acceptance',
+  'dealTracker.settlement',
+] as const satisfies readonly (keyof typeof catalog)[];
 
 const STATUS_STEPS = {
   [DealStatus.ACCEPTED]: 6,
@@ -58,7 +55,9 @@ const STATUS_STEPS = {
   [DealStatus.UNSPECIFIED]: 0,
 } satisfies Record<DealStatus, number>;
 
-export const DealTracker = ({ deal, receipt, t }: DealTrackerProps): ReactElement => {
+export const DealTracker = ({ deal, receipt }: DealTrackerProps): ReactElement => {
+  const { createSectionTranslator } = useI18n();
+  const t = createSectionTranslator(catalog);
   const { status, transitions } = deal;
   const isStopped = status === DealStatus.CANCELLED || status === DealStatus.REJECTED;
   const currentStatus = isStopped ? transitions.at(-1)?.from ?? status : status;
@@ -70,10 +69,10 @@ export const DealTracker = ({ deal, receipt, t }: DealTrackerProps): ReactElemen
         const isDone = index < currentStep;
         const isCurrent = !isStopped && index === currentStep;
         const Icon = isDone ? Check : isCurrent ? CircleDot : Circle;
-        const isWarehouseReceiptStep = isCurrent && step === 'deals.tracker.acceptance' && Boolean(receipt?.updDocumentId);
+        const isWarehouseReceiptStep = isCurrent && step === 'dealTracker.acceptance' && Boolean(receipt?.updDocumentId);
         const receiptStep = receipt?.receiptTitleDocumentId !== undefined
-          ? 'deals.tracker.receiptSigned'
-          : receipt?.lines.length === 0 ? 'deals.tracker.receiving' : 'deals.tracker.receiptCompared';
+          ? 'dealTracker.receiptSigned'
+          : receipt?.lines.length === 0 ? 'dealTracker.receiving' : 'dealTracker.receiptCompared';
 
         return (
           <li
@@ -82,7 +81,7 @@ export const DealTracker = ({ deal, receipt, t }: DealTrackerProps): ReactElemen
             key={step}
           >
             <Icon aria-hidden className="size-4 shrink-0" />
-            {isDone && <span className="sr-only">{t('deals.tracker.done')}</span>}
+            {isDone && <span className="sr-only">{t('dealTracker.done')}</span>}
             {t(isWarehouseReceiptStep ? receiptStep : step)}
           </li>
         );

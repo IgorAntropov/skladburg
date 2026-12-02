@@ -18,6 +18,7 @@ import {
 
 import type { CommandValue } from '@/shared/api';
 
+import { createDealQueryMeta } from '@/entities/deal';
 import {
   getOrganizationScope,
   isReadAccessDenied,
@@ -27,7 +28,6 @@ import {
 } from '@/shared/api';
 
 import { useDealConflictRefresh } from './commands/useDealConflictRefresh';
-import { createDealQueryMeta } from './dealQueryScope';
 
 const paymentKey = (organizationId: string | undefined, userId: string | undefined, dealId: string): readonly string[] =>
   ['deal', 'payment', getOrganizationScope(organizationId), userId ?? '', dealId];

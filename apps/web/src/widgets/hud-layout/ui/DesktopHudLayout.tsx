@@ -39,6 +39,7 @@ export const DesktopHudLayout = ({
   const { t } = useI18n();
 
   const isKpiShown = hasSlot(kpi);
+  const isInspectorShown = hasSlot(inspector);
   const isTrackerShown = hasSlot(tracker);
   const isListsShown = hasLists({ listsHeader, listTabs });
   const isPanelShown = hasSlot(panel);
@@ -81,13 +82,14 @@ export const DesktopHudLayout = ({
         )}
       </div>
       <div className={cn(HUD_DESKTOP_SIDE_COLUMN_CLASS_NAME, 'ml-auto')}>
-        <HudZone
-          className={cn(HUD_INTERACTIVE_CLASS_NAME, HUD_DESKTOP_INSPECTOR_ZONE_CLASS_NAME)}
-          label={t('hud.inspector.title')}
-
-        >
-          {inspector}
-        </HudZone>
+        {isInspectorShown && (
+          <HudZone
+            className={cn(HUD_INTERACTIVE_CLASS_NAME, HUD_DESKTOP_INSPECTOR_ZONE_CLASS_NAME)}
+            label={t('hud.inspector.title')}
+          >
+            {inspector}
+          </HudZone>
+        )}
         {isListsShown && (
           <HudZone
             className={cn(HUD_INTERACTIVE_CLASS_NAME, HUD_DESKTOP_LISTS_ZONE_CLASS_NAME)}

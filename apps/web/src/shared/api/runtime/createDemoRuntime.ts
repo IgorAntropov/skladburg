@@ -13,7 +13,6 @@ import { selectInitialPersona } from './selectInitialPersona';
 export const createDemoRuntime = async (options: CreateApiRuntimeOptionsValue): Promise<ApiRuntimeValue> => {
   const demo = await import('../transport/demo');
   const connection = options.connection ?? await demo.createEngineWorkerConnection(undefined, options.demoScenario);
-  const actingContext = createActingContextStore({ organizationId: undefined, userId: undefined });
   const demoControl = demo.createDemoControl(connection);
 
   const personas = await demoControl.listPersonas().catch((error: unknown) => {
@@ -21,11 +20,7 @@ export const createDemoRuntime = async (options: CreateApiRuntimeOptionsValue): 
 
     throw error;
   });
-  const persona = selectInitialPersona(personas, {
-    defaultOrganizationId: options.defaultOrganizationId,
-    preferredContext: options.preferredContext,
-    preferredPersonaId: options.preferredPersonaId,
-  });
+  const persona = selectInitialPersona(personas, options);
 
   if (persona === undefined) {
     connection.close();
@@ -33,8 +28,7 @@ export const createDemoRuntime = async (options: CreateApiRuntimeOptionsValue): 
     throw new Error(`The demo engine has no persona for organization "${options.defaultOrganizationId}"`);
   }
 
-  actingContext.set({ organizationId: persona.organizationId, userId: persona.userId });
-
+  const actingContext = createActingContextStore(persona);
   const realtime = createRealtimeChannel({
     actingContext,
     frameScheduler: options.frameScheduler ?? createBrowserFrameScheduler(),

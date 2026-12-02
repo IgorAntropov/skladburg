@@ -29,14 +29,15 @@ export const readNetworkTrips = async (
 ): Promise<NetworkTripListValue> => {
   const trips = await readTransportTrips(client.service(LogisticsService), signal).catch((error: unknown) => {
     if (error instanceof Error && isReadAccessDenied(error)) {
-      return [];
+      return undefined;
     }
 
     throw error;
   });
-  const mappedTrips = trips.map(readNetworkMapTrip).filter(trip => trip !== undefined);
+  signal.throwIfAborted();
+  const mappedTrips = trips?.map(readNetworkMapTrip).filter(trip => trip !== undefined) ?? [];
   if (mappedTrips.length === 0) {
-    return { rows: [], scene: undefined };
+    return { rows: [], scene: undefined, trips };
   }
 
   const carrierIds = new Set(mappedTrips.map(trip => trip.carrierOrganizationId));
@@ -77,5 +78,5 @@ export const readNetworkTrips = async (
         readWorldTimeMs: (): number => projectWorldTime(clock.snapshot, clock.receivedAtMs, performance.now()),
       };
 
-  return { rows, scene };
+  return { rows, scene, trips };
 };

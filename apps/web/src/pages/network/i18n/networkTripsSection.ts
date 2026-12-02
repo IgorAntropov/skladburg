@@ -6,6 +6,8 @@ const networkTripsCatalog = {
   'networkTrips.loading': 'Груз загружен',
   'networkTrips.moving': 'В пути',
   'networkTrips.pickup': 'Погрузка',
+  'networkTrips.progress.action': 'Ход',
+  'networkTrips.progress.label': 'Показать ход рейса',
   'networkTrips.route': '{from} → {to}',
 } as const;
 

@@ -1174,7 +1174,7 @@ const LAZY_ENTRY_BUDGETS = [
   },
   {
     baseline: STARTUP_BASELINE,
-    entries: ['src/pages/deals/ui/DealTracker.tsx'],
+    entries: ['src/entities/deal/ui/DealTracker.tsx'],
     forbiddenPackages: CATALOG_FORBIDDEN_PACKAGES,
     isRequired: true,
     maxGzipKiloBytes: MAX_DEAL_TRACKER_GZIP_KILOBYTES,
@@ -1556,7 +1556,7 @@ export default defineConfig({
             {
               includeDependenciesRecursively: false,
               name: 'deal-query-scope',
-              test: (moduleId: string): boolean => hasEntryModule([moduleId], 'src/pages/deals/api/dealQueryScope.ts'),
+              test: (moduleId: string): boolean => hasEntryModule([moduleId], 'src/entities/deal/api/dealQueryScope.ts'),
             },
             {
               includeDependenciesRecursively: false,

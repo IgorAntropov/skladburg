@@ -13,6 +13,7 @@ import {
   useState,
 } from 'react';
 
+import { DealTrackerSlot } from '@/entities/deal';
 import {
   isPermissionGranted,
   useSessionQuery,
@@ -44,7 +45,6 @@ import { dealInspectorSection } from '../../i18n/inspectorSection';
 import { shouldReadDealReceipt } from '../../lib/dealReceiptActions';
 import { isPromotionDeal } from '../../lib/isPromotionDeal';
 import { DealStatusBadge } from '../DealStatusBadge';
-import { DealTrackerSlot } from '../DealTrackerSlot';
 import { DealFolderSlot } from '../folder/DealFolderSlot';
 import { DealTransportSlot } from '../transport/DealTransportSlot';
 import { ApproveDealButton } from './ApproveDealButton';

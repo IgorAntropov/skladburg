@@ -7,6 +7,8 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 
+import type { ActingContextValue } from '@/shared/api';
+
 import {
   isPermissionGranted,
   useSessionQuery,
@@ -25,14 +27,16 @@ import type { NetworkTripListValue } from '../model/networkTripActor';
 
 export interface NetworkTripsStateValue {
   canView: boolean;
+  context: ActingContextValue;
   query: UseQueryResult<NetworkTripListValue>;
 }
 
 export const useNetworkTrips = (): NetworkTripsStateValue => {
   const client = useApiClient();
   const queryClient = useQueryClient();
-  const { organizationId, userId } = useActingContext();
+  const context = useActingContext();
   const { data: session } = useSessionQuery();
+  const { organizationId, userId } = context;
 
   const canRead = organizationId !== undefined && userId !== undefined && session !== undefined
     && isPermissionGranted(session.permissions, PermissionCode.TRIP_VIEW, { kind: 'organization' });
@@ -50,5 +54,5 @@ export const useNetworkTrips = (): NetworkTripsStateValue => {
     refetchOnWindowFocus: true,
   });
 
-  return { canView: canRead, query };
+  return { canView: canRead, context, query };
 };

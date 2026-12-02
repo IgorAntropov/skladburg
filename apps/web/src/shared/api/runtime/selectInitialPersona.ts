@@ -3,8 +3,8 @@ import type { DemoPersonaListItemValue } from '../transport/demo';
 
 export interface InitialPersonaPreferenceValue {
   defaultOrganizationId: string;
-  preferredContext: ActingContextValue | undefined;
-  preferredPersonaId: string | undefined;
+  preferredContext?: ActingContextValue | undefined;
+  preferredPersonaId?: string | undefined;
 }
 
 const selectOrganizationPersona = (

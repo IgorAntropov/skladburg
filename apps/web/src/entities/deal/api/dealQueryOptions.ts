@@ -49,8 +49,9 @@ export const createDealsQueryOptions = (
   return queryOptions({
     meta: createDealQueryMeta(isEnabled ? organizationId : undefined),
     queryFn: isEnabled && organizationId !== undefined && userId !== undefined
-      ? (): Promise<Deal[]> => collectPages(async (page) => {
-          const response = await client.service(DealService).listDeals({ page });
+      ? ({ signal }): Promise<Deal[]> => collectPages(async (page) => {
+          signal.throwIfAborted();
+          const response = await client.service(DealService).listDeals({ page }, { signal });
 
           return { items: response.deals, nextPageToken: response.page?.nextPageToken ?? '' };
         })

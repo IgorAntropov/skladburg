@@ -8,6 +8,7 @@ import {
 } from 'react';
 
 import { AssistantPortrait } from '@/entities/assistant';
+import { createDealsQueryOptions } from '@/entities/deal';
 import { useApiClient } from '@/shared/api';
 import {
   EmptyState,
@@ -18,7 +19,6 @@ import {
 
 import type { DealsTranslate } from '../i18n/dealsSection';
 
-import { createDealsQueryOptions } from '../api/dealQueryOptions';
 import { getDealCounterpartyId } from '../lib/getDealCounterpartyId';
 import { groupDeals } from '../lib/groupDeals';
 import { DealRow } from './DealRow';

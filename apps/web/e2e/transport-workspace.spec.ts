@@ -69,6 +69,9 @@ for (const { kind, shipperSide, title } of CARGO_SCENARIOS) {
     await networkTrips.expectVehicle(tripAddress, PERSONAS.freshCarrier.organizationName, TRANSPORT_REGISTRATION_NUMBER);
     await expect(supplierPage.getByTestId('scene-viewport')).toHaveAttribute('data-scene-state', 'off');
     await expect(supplierPage.locator('canvas')).toHaveCount(0);
+    await networkTrips.selectTrip(tripAddress);
+    await networkTrips.closeTripProgress(tripAddress);
+    await networkTrips.selectTrip(tripAddress);
     await networkTrips.openTrip(tripAddress);
     await supplierTransport.expectTripStatus(TripStatus.IN_TRANSIT);
 

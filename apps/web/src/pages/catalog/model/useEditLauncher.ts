@@ -11,7 +11,7 @@ import type { ChunkLauncherValue } from '../lib/useChunkLauncher';
 import { useChunkLauncher } from '../lib/useChunkLauncher';
 
 export interface EditLauncherValue<TModule> extends ChunkLauncherValue<TModule> {
-  buttonRef: RefCallback<HTMLButtonElement>;
+  buttonRef: RefCallback<HTMLElement>;
 }
 
 export const useEditLauncher = <TModule>(
@@ -19,7 +19,7 @@ export const useEditLauncher = <TModule>(
   focusKey: string,
 ): EditLauncherValue<TModule> => {
   const launcher = useChunkLauncher(loader);
-  const { cancelFocus, ref: buttonRef, requestFocus } = useFocusHandoff<HTMLButtonElement>(focusKey);
+  const { cancelFocus, ref: buttonRef, requestFocus } = useFocusHandoff<HTMLElement>(focusKey);
 
   const { close: closeLauncher, open: openLauncher } = launcher;
 

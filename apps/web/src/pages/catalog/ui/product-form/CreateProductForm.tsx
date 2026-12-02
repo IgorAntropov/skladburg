@@ -30,7 +30,7 @@ import {
 } from '@/shared/ui';
 
 import { useSaveProductForm } from '../../api/product-form/useSaveProductForm';
-import { manualProductCatalog } from '../../i18n/manualProductRu';
+import { manualProductFormCatalog } from '../../i18n/manualProductFormRu';
 import { isLeavingCatalog } from '../../lib/isLeavingCatalog';
 
 interface CreateProductFormProps {
@@ -51,7 +51,7 @@ const PACKAGING_FIELDS = [
   { field: 'heightMillimeters', label: 'height' },
 ] as const;
 
-const VIOLATION_MESSAGES: Readonly<Partial<Record<string, keyof typeof manualProductCatalog>>> = {
+const VIOLATION_MESSAGES: Readonly<Partial<Record<string, keyof typeof manualProductFormCatalog>>> = {
   'catalog.amount_above_limit': 'manualProduct.validation.priceLimit',
   'catalog.gtin_taken': 'manualProduct.validation.gtinTaken',
   'catalog.price_decimal': 'manualProduct.validation.priceFormat',
@@ -62,7 +62,7 @@ const VIOLATION_MESSAGES: Readonly<Partial<Record<string, keyof typeof manualPro
 
 export const CreateProductForm = ({ onCancel, onSaved }: CreateProductFormProps): ReactElement => {
   const { createSectionTranslator } = useI18n();
-  const t = createSectionTranslator(manualProductCatalog);
+  const t = createSectionTranslator(manualProductFormCatalog);
   const titleId = useId();
   const formRef = useRef<HTMLFormElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);

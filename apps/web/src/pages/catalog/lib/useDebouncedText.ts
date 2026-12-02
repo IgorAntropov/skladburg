@@ -7,6 +7,7 @@ import {
 
 export interface DebouncedTextValue {
   appliedText: string;
+  applyText: (text: string) => void;
   reset: () => void;
   setText: (text: string) => void;
 }
@@ -16,10 +17,8 @@ export const useDebouncedText = (delayMs: number): DebouncedTextValue => {
   const timerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   const cancelPending = useCallback((): void => {
-    if (timerRef.current !== undefined) {
-      clearTimeout(timerRef.current);
-      timerRef.current = undefined;
-    }
+    clearTimeout(timerRef.current);
+    timerRef.current = undefined;
   }, []);
 
   const setText = useCallback((text: string): void => {
@@ -30,12 +29,16 @@ export const useDebouncedText = (delayMs: number): DebouncedTextValue => {
     }, delayMs);
   }, [cancelPending, delayMs]);
 
-  const reset = useCallback((): void => {
+  const applyText = useCallback((text: string): void => {
     cancelPending();
-    setAppliedText('');
+    setAppliedText(text);
   }, [cancelPending]);
+
+  const reset = useCallback((): void => {
+    applyText('');
+  }, [applyText]);
 
   useEffect(() => cancelPending, [cancelPending]);
 
-  return { appliedText, reset, setText };
+  return { appliedText, applyText, reset, setText };
 };

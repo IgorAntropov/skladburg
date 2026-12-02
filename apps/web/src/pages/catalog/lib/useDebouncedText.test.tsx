@@ -90,6 +90,23 @@ describe('useDebouncedText', () => {
     expect(result.current.appliedText).toBe('');
   });
 
+  it('applies a saved SKU immediately and keeps an earlier typed search from replacing it', () => {
+    const { result } = renderHook(() => useDebouncedText(DELAY_MS));
+
+    act(() => {
+      result.current.setText('груши');
+      result.current.applyText('MANUAL-PEAR-LISTING-072');
+    });
+
+    expect(result.current.appliedText).toBe('MANUAL-PEAR-LISTING-072');
+
+    act(() => {
+      vi.advanceTimersByTime(DELAY_MS);
+    });
+
+    expect(result.current.appliedText).toBe('MANUAL-PEAR-LISTING-072');
+  });
+
   it('drops the pending text when the component goes away', () => {
     const { result, unmount } = renderHook(() => useDebouncedText(DELAY_MS));
 

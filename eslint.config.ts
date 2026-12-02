@@ -133,9 +133,11 @@ const lazyEditRequisitesFormTestFiles: string[] = [
 const lazyEditRequisitesFeatureFiles: string[] = ['apps/web/src/features/edit-requisites/**/*.{ts,tsx}'];
 const lazyCatalogFormFiles: string[] = [
   'apps/web/src/pages/catalog/api/editor/**/*.{ts,tsx}',
+  'apps/web/src/pages/catalog/api/listing-create/**/*.{ts,tsx}',
   'apps/web/src/pages/catalog/api/order/**/*.{ts,tsx}',
   'apps/web/src/pages/catalog/api/product-form/**/*.{ts,tsx}',
   'apps/web/src/pages/catalog/ui/import/**/*.{ts,tsx}',
+  'apps/web/src/pages/catalog/ui/listing-create/**/*.{ts,tsx}',
   'apps/web/src/pages/catalog/ui/listing-editor/**/*.{ts,tsx}',
   'apps/web/src/pages/catalog/ui/order/OrderForm.tsx',
   'apps/web/src/pages/catalog/ui/product-form/**/*.{ts,tsx}',
@@ -646,6 +648,11 @@ const catalogProductFormChunkLazyRestriction: LazyModuleRestrictionValue = {
   regex: '(^|/)product-form(/|$)',
 };
 
+const catalogListingCreateChunkLazyRestriction: LazyModuleRestrictionValue = {
+  moduleLabel: 'the catalog listing creation chunk',
+  regex: '(^|/)listing-create(/|$)',
+};
+
 const orderLauncherLazyRestriction: LazyModuleRestrictionValue = {
   moduleLabel: 'the order launcher chunk',
   regex: '(^|/)orderLauncherEntry$',
@@ -679,6 +686,7 @@ const catalogLazyRestrictions: LazyModuleRestrictionValue[] = [
   catalogImportChunkLazyRestriction,
   catalogProductsChunkLazyRestriction,
   catalogProductFormChunkLazyRestriction,
+  catalogListingCreateChunkLazyRestriction,
   catalogListingEditorChunkLazyRestriction,
   catalogSalesTermsChunkLazyRestriction,
 ];
@@ -1643,6 +1651,17 @@ export default defineConfig(
     ignores: [...webTestFiles, ...sceneSegmentFiles],
     rules: createLazyModuleRules(
       catalogLazyRestrictions.filter(restriction => restriction !== catalogProductFormChunkLazyRestriction),
+      catalogChunkImportRestrictions,
+    ),
+  },
+  {
+    files: [
+      'apps/web/src/pages/catalog/api/listing-create/**/*.{ts,tsx}',
+      'apps/web/src/pages/catalog/ui/listing-create/**/*.{ts,tsx}',
+    ],
+    ignores: [...webTestFiles, ...sceneSegmentFiles],
+    rules: createLazyModuleRules(
+      catalogLazyRestrictions.filter(restriction => restriction !== catalogListingCreateChunkLazyRestriction),
       catalogChunkImportRestrictions,
     ),
   },

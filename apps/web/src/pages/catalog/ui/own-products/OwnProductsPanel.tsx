@@ -1,4 +1,7 @@
-import type { Product } from '@skladburg/contracts/catalog/v1/catalog';
+import type {
+  Listing,
+  Product,
+} from '@skladburg/contracts/catalog/v1/catalog';
 import type {
   ChangeEvent,
   ReactElement,
@@ -12,12 +15,15 @@ import {
 
 import { useCommandAccess } from '@/entities/session';
 import { useI18n } from '@/shared/i18n';
+import { useNavigate } from '@/shared/routing';
 import {
   AccessButton,
   Button,
   ChunkLoadNotice,
+  ErrorNotice,
   Skeleton,
   TextField,
+  useAnnounce,
   WidgetStates,
 } from '@/shared/ui';
 
@@ -25,12 +31,19 @@ import {
   saveProductMethod,
   useOwnProducts,
 } from '../../api/useOwnProducts';
+import {
+  saveListingMethod,
+  useProductListings,
+} from '../../api/useProductListings';
+import { manualListingActionsCatalog } from '../../i18n/manualListingRu';
 import { manualProductCatalog } from '../../i18n/manualProductRu';
 import { useDebouncedText } from '../../lib/useDebouncedText';
 import { useCatalogTexts } from '../../model/useCatalogTexts';
 import { useEditLauncher } from '../../model/useEditLauncher';
 import { CatalogResultList } from '../CatalogResultList';
+import { loadCreateListingForm } from '../loadCreateListingForm';
 import { loadCreateProductForm } from '../loadCreateProductForm';
+import { OwnProductRow } from './OwnProductRow';
 
 interface OwnProductsPanelProps {
   onClose: () => void;
@@ -40,8 +53,12 @@ export const OwnProductsPanel = ({ onClose }: OwnProductsPanelProps): ReactEleme
   const { createSectionTranslator } = useI18n();
   const { t: catalogT } = useCatalogTexts();
   const access = useCommandAccess(saveProductMethod, { kind: 'organization' });
-  const { appliedText, setText } = useDebouncedText(250);
+  const listingAccess = useCommandAccess(saveListingMethod, { kind: 'organization' });
+  const navigate = useNavigate();
+  const announce = useAnnounce();
+  const { appliedText, applyText, setText } = useDebouncedText(250);
   const query = useOwnProducts(appliedText);
+  const listingQuery = useProductListings();
   const {
     buttonRef,
     close,
@@ -51,13 +68,27 @@ export const OwnProductsPanel = ({ onClose }: OwnProductsPanelProps): ReactEleme
     open,
     warmUp,
   } = useEditLauncher(loadCreateProductForm, 'catalog-create-product');
+  const {
+    buttonRef: listingButtonRef,
+    close: closeListing,
+    isLoading: isListingLoading,
+    loadRecovery: listingLoadRecovery,
+    module: listingModule,
+    open: openListing,
+    warmUp: warmUpListing,
+  } = useEditLauncher(loadCreateListingForm, 'catalog-create-listing');
   const [lastSavedName, setLastSavedName] = useState<string | undefined>();
   const [search, setSearch] = useState('');
+  const [selectedProduct, setSelectedProduct] = useState<Product | undefined>();
   const backRef = useRef<HTMLButtonElement>(null);
 
   const t = createSectionTranslator(manualProductCatalog);
+  const listingT = createSectionTranslator(manualListingActionsCatalog);
   const CreateProductForm = module?.CreateProductForm;
+  const CreateListingForm = listingModule?.CreateListingForm;
   const products = query.data?.pages.flatMap(page => page.items);
+  const canOpenProduct = access.status === 'allowed' && !isListingLoading;
+  const canOpenListing = listingAccess.status === 'allowed' && !isLoading && search.trim() === appliedText;
 
   const handleSearch = (event: ChangeEvent<HTMLInputElement>): void => {
     setSearch(event.currentTarget.value);
@@ -68,7 +99,7 @@ export const OwnProductsPanel = ({ onClose }: OwnProductsPanelProps): ReactEleme
   const handleSaved = (product: Product): void => {
     setLastSavedName(product.name);
     setSearch(product.sku);
-    setText(product.sku);
+    applyText(product.sku);
     close();
   };
 
@@ -76,9 +107,51 @@ export const OwnProductsPanel = ({ onClose }: OwnProductsPanelProps): ReactEleme
     void query.refetch();
   };
 
+  const handleListingsRetry = (): void => {
+    void listingQuery.refetch();
+  };
+
+  const handleOpenProduct = (): void => {
+    if (canOpenProduct) {
+      open();
+    }
+  };
+
+  const handleRetryListing = (): void => {
+    if (canOpenListing) {
+      openListing();
+    }
+  };
+
+  const handleCreateListing = (product: Product): void => {
+    if (canOpenListing && !isListingLoading) {
+      setSelectedProduct(product);
+      openListing();
+    }
+  };
+
+  const handleListingSaved = (listing: Listing): void => {
+    announce(listingT('manualListing.saved'));
+    onClose();
+    navigate({ kind: 'object', object: { id: listing.id, type: 'listing' } }, { isFocusRequested: true });
+  };
+
   useEffect(() => {
     backRef.current?.focus();
   }, []);
+
+  if (CreateListingForm !== undefined && selectedProduct !== undefined) {
+    return (
+      <section aria-label={t('manualProduct.title')} className="min-h-0 overflow-y-auto p-3" data-testid="catalog-products-panel">
+        <CreateListingForm
+          onCancel={closeListing}
+          onConflict={listingQuery.refetch}
+          onSaved={handleListingSaved}
+          product={selectedProduct}
+        />
+      </section>
+    );
+  }
 
   return (
     <section aria-label={t('manualProduct.title')} className="min-h-0 space-y-4 overflow-y-auto p-3" data-testid="catalog-products-panel">
@@ -93,7 +166,8 @@ export const OwnProductsPanel = ({ onClose }: OwnProductsPanelProps): ReactEleme
                 <AccessButton
                   access={access}
                   data-testid="catalog-products-create"
-                  onClick={open}
+                  isDisabled={isListingLoading}
+                  onClick={handleOpenProduct}
                   onFocus={warmUp}
                   onPointerEnter={warmUp}
                   pending={isLoading}
@@ -104,13 +178,24 @@ export const OwnProductsPanel = ({ onClose }: OwnProductsPanelProps): ReactEleme
                   {t('manualProduct.create')}
                 </AccessButton>
               </div>
-              {loadRecovery !== undefined && (
+              {loadRecovery !== undefined && canOpenProduct && (
                 <ChunkLoadNotice
                   message={t('manualProduct.openError')}
-                  onRetry={open}
+                  onRetry={handleOpenProduct}
                   recovery={loadRecovery}
                   repeatedMessage={catalogT('catalog.chunkError.repeated')}
                 />
+              )}
+              {listingLoadRecovery !== undefined && canOpenListing && (
+                <ChunkLoadNotice
+                  message={listingT('manualListing.openError')}
+                  onRetry={handleRetryListing}
+                  recovery={listingLoadRecovery}
+                  repeatedMessage={catalogT('catalog.chunkError.repeated')}
+                />
+              )}
+              {listingQuery.error !== null && (
+                <ErrorNotice error={listingQuery.error} isRetrying={listingQuery.isFetching} onRetry={handleListingsRetry} />
               )}
               {lastSavedName !== undefined && (
                 <p className="text-sm font-medium wrap-anywhere text-on-panel" role="status">
@@ -142,20 +227,23 @@ export const OwnProductsPanel = ({ onClose }: OwnProductsPanelProps): ReactEleme
               >
                 {items => (
                   <CatalogResultList count={items.length} isBusy={query.isRefetching} query={query} testId="catalog-products">
-                    {items.map(product => (
-                      <li
-                        className="rounded-control border border-line p-3 wrap-anywhere"
-                        data-testid="catalog-product-row"
-                        key={product.id}
-                        tabIndex={-1}
-                      >
-                        <p className="font-semibold text-on-panel" translate="no">{product.name}</p>
-                        <p className="text-sm text-on-panel-muted">{catalogT('catalog.own.sku', { sku: product.sku })}</p>
-                        {product.gtin !== '' && (
-                          <p className="text-sm text-on-panel-muted">{t('manualProduct.gtinValue', { gtin: product.gtin })}</p>
-                        )}
-                      </li>
-                    ))}
+                    {items.map((product) => {
+                      const isSelected = selectedProduct?.id === product.id;
+
+                      return (
+                        <OwnProductRow
+                          access={listingQuery.data === undefined ? undefined : listingAccess}
+                          actionRef={isSelected ? listingButtonRef : undefined}
+                          isCreateDisabled={!canOpenListing || (isListingLoading && !isSelected)}
+                          isLoading={isListingLoading && isSelected}
+                          key={product.id}
+                          listingId={listingQuery.data?.get(product.id)}
+                          onCreate={handleCreateListing}
+                          onWarmUp={warmUpListing}
+                          product={product}
+                        />
+                      );
+                    })}
                   </CatalogResultList>
                 )}
               </WidgetStates>

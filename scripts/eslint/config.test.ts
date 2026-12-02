@@ -2259,6 +2259,7 @@ describe('eslint.config.ts with the local rules', () => {
     it.each([
       ['loadOwnProducts.ts', './own-products/OwnProductsPanel', 'catalog products panel chunk'],
       ['loadCreateProductForm.ts', './product-form/CreateProductForm', 'catalog product form chunk'],
+      ['loadCreateListingForm.ts', './listing-create/CreateListingForm', 'catalog listing creation chunk'],
     ])('keeps the entry imported by %s behind its lazy loader', async (fileName, specifier, message) => {
       const file = fileURLToPath(new URL(`../../apps/web/src/pages/catalog/ui/${fileName}`, import.meta.url));
 

@@ -422,6 +422,8 @@ const MAX_CATALOG_PRODUCTS_GZIP_KILOBYTES = 36.6;
 
 const MAX_CATALOG_PRODUCT_FORM_GZIP_KILOBYTES = 61.7;
 
+const MAX_CATALOG_LISTING_CREATE_GZIP_KILOBYTES = 54.8;
+
 const MAX_CATALOG_IMPORT_GZIP_KILOBYTES = 59.5;
 
 const MAX_CATALOG_TEXTS_GZIP_KILOBYTES = 2.8;
@@ -1359,6 +1361,14 @@ const LAZY_ENTRY_BUDGETS = [
     isRequired: true,
     maxGzipKiloBytes: MAX_CATALOG_PRODUCT_FORM_GZIP_KILOBYTES,
     name: 'catalog-product-form',
+  },
+  {
+    baseline: STARTUP_BASELINE,
+    entries: ['src/pages/catalog/ui/listing-create/CreateListingForm.tsx'],
+    forbiddenPackages: ['@react-three/*', 'three'],
+    isRequired: true,
+    maxGzipKiloBytes: MAX_CATALOG_LISTING_CREATE_GZIP_KILOBYTES,
+    name: 'catalog-listing-create',
   },
   {
     baseline: STARTUP_BASELINE,

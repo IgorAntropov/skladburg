@@ -1,16 +1,19 @@
 import type {
   ReactElement,
   Ref,
+  RefCallback,
 } from 'react';
 
 import { PermissionCode } from '@skladburg/contracts/access/v1/permission';
 import {
   Building2,
+  Clock,
   RotateCcw,
   Truck,
   UserRound,
 } from 'lucide-react';
 import {
+  useCallback,
   useEffect,
   useRef,
   useState,
@@ -53,10 +56,14 @@ import {
 } from '@/shared/ui';
 
 import { demoScenarioCatalog } from '../../i18n/demoScenarioRu';
+import { demoTimeCatalog } from '../../i18n/demoTimeRu';
+import { mergeRefs } from '../../lib/mergeRefs';
 import { MORNING_YARD_PATH } from '../../lib/morningYardPath';
 import { PROFILE_MENU_FOCUS_KEY } from '../../lib/profileMenuFocusKey';
 import { ProfileButton } from '../ProfileButton';
+import { ProfileDemoTimePanel } from './ProfileDemoTimePanel';
 import { ProfileMenuHeader } from './ProfileMenuHeader';
+import { ProfilePlateLayer } from './ProfilePlateLayer';
 import { ProfileSections } from './ProfileSections';
 
 export { ProfileInstallInstructionsLayer } from './ProfileInstallInstructionsLayer';
@@ -89,6 +96,7 @@ export interface ProfileMenuProps {
 
 interface ProfileMenuItemsProps extends Omit<ProfileMenuProps, 'buttonRef' | 'isOpen' | 'onOpenChange'> {
   hasScenarioChangeFailed: boolean;
+  onDemoTimeRequest: (() => void) | undefined;
   onScenarioChangeFailure: () => void;
 }
 
@@ -106,6 +114,7 @@ const ProfileMenuItems = ({
   currentSection,
   hasScenarioChangeFailed,
   isFirstItemFocused,
+  onDemoTimeRequest,
   onInstallInstructionsRequest,
   onMyProfileRequest,
   onResetRequest,
@@ -131,8 +140,9 @@ const ProfileMenuItems = ({
   const isSectionsSeparatorShown = isSectionsShown && isDemoActive;
   const canChangeScenario = isDemoActive && demoScenario !== undefined;
   const isMorningYardActive = demoScenario?.current === WAREHOUSE_YARD_MORNING;
-  const isServicePartShown = isInstallAppAvailable || isDemoResetAvailable || canChangeScenario;
+  const isServicePartShown = isInstallAppAvailable || isDemoResetAvailable || canChangeScenario || onDemoTimeRequest !== undefined;
   const scenarioText = createSectionTranslator(demoScenarioCatalog);
+  const timeText = createSectionTranslator(demoTimeCatalog);
 
   const handleMyProfileSelect = (): void => {
     console.log('> ProfileMenu -> handleMyProfileSelect:', {});
@@ -225,6 +235,12 @@ const ProfileMenuItems = ({
             {hasScenarioChangeFailed && (
               <p className="px-3 py-1 text-sm" role="alert">{scenarioText('demoScenario.failed')}</p>
             )}
+            {onDemoTimeRequest !== undefined && (
+              <DropdownMenuItem onSelect={onDemoTimeRequest} testId="profile-menu-demo-time">
+                <Clock aria-hidden className="size-4 shrink-0 text-on-panel-muted" />
+                {timeText('demoTime.menuItem')}
+              </DropdownMenuItem>
+            )}
             {isDemoResetAvailable && (
               <DropdownMenuItem onSelect={handleResetSelect} testId="profile-menu-reset">
                 <RotateCcw aria-hidden className="size-4 shrink-0 text-on-panel-muted" />
@@ -245,15 +261,41 @@ export const ProfileMenu = ({
   ...itemsProps
 }: ProfileMenuProps): ReactElement => {
   const { t } = useI18n();
+  const timeControl = useDemoControl()?.time;
   const isResetPending = useIsDemoResetPending();
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const [hasScenarioChangeFailed, setHasScenarioChangeFailed] = useState(false);
+  const [isTimeRequested, setIsTimeRequested] = useState(false);
+  const [isTimeShown, setIsTimeShown] = useState(false);
+
+  const combinedButtonRef = useCallback<RefCallback<HTMLButtonElement>>(
+    current => mergeRefs(buttonRef, triggerRef)(current),
+    [buttonRef],
+  );
+  const isDemoTimeAvailable = timeControl?.getEpoch() !== undefined;
 
   const handleOpenChange = (nextIsOpen: boolean): void => {
     console.log('> ProfileMenu -> handleOpenChange:', { isResetPending, nextIsOpen });
     if (nextIsOpen && isResetPending) {
       return;
     }
+    if (nextIsOpen) {
+      setIsTimeShown(false);
+    }
     onOpenChange(nextIsOpen);
+  };
+
+  const handleDemoTimeRequest = (): void => {
+    setIsTimeRequested(true);
+  };
+
+  const handleDemoTimeDismiss = (): void => {
+    setIsTimeShown(false);
+  };
+
+  const handleDemoTimeClose = (): void => {
+    handleDemoTimeDismiss();
+    triggerRef.current?.focus();
   };
 
   const handleScenarioChangeFailure = (): void => {
@@ -261,18 +303,41 @@ export const ProfileMenu = ({
     onOpenChange(true);
   };
 
+  useEffect(() => {
+    if (isOpen || !isTimeRequested) {
+      return undefined;
+    }
+
+    const timerId = window.setTimeout(() => {
+      setIsTimeRequested(false);
+      setIsTimeShown(true);
+    }, 0);
+
+    return () => {
+      window.clearTimeout(timerId);
+    };
+  }, [isOpen, isTimeRequested]);
+
   return (
-    <DropdownMenu onOpenChange={handleOpenChange} open={isOpen}>
-      <DropdownMenuTrigger>
-        <ProfileButton busyReason={isResetPending ? 'resetting' : undefined} buttonRef={buttonRef} />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" label={t('profile.menu.label')} surface="glass" testId="profile-menu" width="profile">
-        <ProfileMenuItems
-          {...itemsProps}
-          hasScenarioChangeFailed={hasScenarioChangeFailed}
-          onScenarioChangeFailure={handleScenarioChangeFailure}
-        />
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <>
+      <DropdownMenu onOpenChange={handleOpenChange} open={isOpen}>
+        <DropdownMenuTrigger>
+          <ProfileButton busyReason={isResetPending ? 'resetting' : undefined} buttonRef={combinedButtonRef} />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" label={t('profile.menu.label')} surface="glass" testId="profile-menu" width="profile">
+          <ProfileMenuItems
+            {...itemsProps}
+            hasScenarioChangeFailed={hasScenarioChangeFailed}
+            onDemoTimeRequest={isDemoTimeAvailable ? handleDemoTimeRequest : undefined}
+            onScenarioChangeFailure={handleScenarioChangeFailure}
+          />
+        </DropdownMenuContent>
+      </DropdownMenu>
+      {timeControl !== undefined && (
+        <ProfilePlateLayer isShown={isTimeShown} onDismiss={handleDemoTimeDismiss} plateKey="demo-time">
+          <ProfileDemoTimePanel onClose={handleDemoTimeClose} timeControl={timeControl} />
+        </ProfilePlateLayer>
+      )}
+    </>
   );
 };

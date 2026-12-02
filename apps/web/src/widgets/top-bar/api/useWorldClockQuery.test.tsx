@@ -36,7 +36,6 @@ import {
   WORLD_START_MS,
 } from '../lib/testing/worldClockHarness';
 import { useWorldClockQuery } from './useWorldClockQuery';
-import { worldClockKeys } from './worldClockKeys';
 
 interface RenderedClockQueryValue {
   queryClient: QueryClient;
@@ -110,7 +109,7 @@ describe('useWorldClockQuery', () => {
       expect(result.current.isSuccess).toBe(true);
     });
 
-    expect(queryClient.getQueryData(worldClockKeys.current())).toBe(result.current.data);
+    expect(queryClient.getQueryData(['world-clock', 'current'])).toBe(result.current.data);
   });
 
   it('keeps the answer fresh for a new reader for five minutes and asks again after them', async () => {

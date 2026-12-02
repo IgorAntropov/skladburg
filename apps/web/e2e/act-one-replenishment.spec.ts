@@ -8,17 +8,18 @@ import {
   GOLDEN_APPLES,
   PERSONAS,
 } from './fixtures/demoData.ts';
-import { freezeEngineClock } from './fixtures/engineClock.ts';
 import { createStoreGraphicsPreferenceIfAbsentScript } from './fixtures/graphicsPreference.ts';
 import { toSectionHash } from './fixtures/routes.ts';
 import {
   expect,
   test,
 } from './fixtures/test.ts';
+import { createStoreSystemThemeScript } from './fixtures/themePreference.ts';
 import { DESKTOP_VIEWPORT } from './fixtures/viewports.ts';
 import { createAssistantRobot } from './robots/assistant-robot.ts';
 import { createDealFolderRobot } from './robots/deal-folder-robot.ts';
 import { createDealRobot } from './robots/deal-robot.ts';
+import { createDemoTimeRobot } from './robots/demo-time-robot.ts';
 import {
   fundAgreedExchangeTrip,
   MINUTE_MS,
@@ -42,6 +43,7 @@ const PROPOSAL = 'warehouse-replenishment-proposal';
 const DELIVERY_DATE = '2026-10-15';
 const CARRIER_OFFER = /75\s000\s*₽/u;
 const CARRIER_PAYOUT = /73\s875\s*₽/u;
+const DAY_MS = 24 * 60 * MINUTE_MS;
 const SUPPLIER_SCORES = { documents: '4', quality: '5', timeliness: '5' } as const;
 
 test.use({ colorScheme: 'light', reducedMotion: 'reduce', viewport: DESKTOP_VIEWPORT });
@@ -69,7 +71,7 @@ test('takes the seeded Golden apples replenishment through picking, a cold trip,
   await expect(carrierPage.getByTestId('page-transport')).toBeVisible();
   await createPersonaRobot(storePage).openAsPersona(CUSTOMER_WAREHOUSE_HASH, PERSONAS.freshStorekeeper.id);
   await expect(storePage.getByTestId('warehouse-workspace')).toBeVisible();
-  const advanceClock = await freezeEngineClock(page, supplierPage, carrierPage, storePage);
+  const { advanceClock } = createDemoTimeRobot(page);
 
   await page.getByTestId(`${PROPOSAL}-open`).click();
   const proposal = page.getByTestId(PROPOSAL);
@@ -150,4 +152,42 @@ test('takes the seeded Golden apples replenishment through picking, a cold trip,
   await review.getByTestId('deal-review-publish').click();
   const submitted = page.getByTestId(`deal-review-submitted-${supplierId}`);
   await expect(submitted.getByTestId('review-score-quality')).toHaveAttribute('data-value', SUPPLIER_SCORES.quality);
+});
+
+test('advances the shared demo clock from a narrow screen and keeps the new date after reload', async ({ context, page }, testInfo) => {
+  await page.setViewportSize({ height: 640, width: 320 });
+  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+  await page.addInitScript({ content: createStoreSystemThemeScript() });
+  const otherPage = await context.newPage();
+  const currentClock = createDemoTimeRobot(page);
+  const otherClock = createDemoTimeRobot(otherPage);
+  const otherPersona = createPersonaRobot(otherPage);
+  const profile = page.getByTestId('profile-button');
+  const panel = page.getByTestId('demo-time-panel');
+
+  await otherPersona.openAsPersona(toSectionHash('deals'), PERSONAS.freshSupplier.id);
+  const otherInitialTimeMs = await otherClock.readClock();
+  await createPersonaRobot(page).openAsPersona(toSectionHash('network'), PERSONAS.freshCustomer.id);
+  const initialTimeMs = await currentClock.readClock();
+  expect(Math.abs(initialTimeMs - otherInitialTimeMs)).toBeLessThanOrEqual(MINUTE_MS);
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+
+  await profile.press('Enter');
+  await page.getByTestId('profile-menu-demo-time').press('Enter');
+  const step = panel.getByTestId('demo-time-advance-24-hours');
+  await expect(step).toBeInViewport();
+  await panel.screenshot({ path: testInfo.outputPath('demo-time-320.png') });
+  await step.press('Enter');
+  await currentClock.expectClockAtLeast(initialTimeMs + DAY_MS);
+  await otherClock.expectClockAtLeast(otherInitialTimeMs + DAY_MS);
+  expect(await currentClock.readClock()).toBeLessThan(initialTimeMs + DAY_MS + 2 * MINUTE_MS);
+  await otherPersona.expectCurrentPersona(PERSONAS.freshSupplier);
+  await expect(step).toBeEnabled();
+  await step.press('Escape');
+  await expect(panel).toBeHidden();
+  await expect(profile).toBeFocused();
+
+  await otherPage.close();
+  await page.reload();
+  await currentClock.expectClockAtLeast(initialTimeMs + DAY_MS);
 });

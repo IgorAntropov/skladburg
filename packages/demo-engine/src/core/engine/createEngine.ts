@@ -26,6 +26,10 @@ import type {
   IDemoEngine,
 } from './engineTypes';
 
+import {
+  isDemoWorldTime,
+  MAX_DEMO_TIME_ADVANCE_MS,
+} from '../../protocol/demoTime';
 import { createCallGuard } from '../access/index';
 import { engineTabIdKey } from '../context/engineRequestContext';
 import { createDomainErrors } from '../errors/index';
@@ -259,7 +263,6 @@ export const createEngineWithTasks = async (
   const runCheckpoint = createCheckpointRunner({
     errors,
     readLiveMeta,
-    readWorldTimeMs,
     state,
     storage,
   });
@@ -461,7 +464,23 @@ export const createEngineWithTasks = async (
     }
   });
 
-  const checkpoint = (): Promise<void> => queue.enqueue(runCheckpoint);
+  const checkpoint = (): Promise<void> => queue.enqueue(() => runCheckpoint(readWorldTimeMs()));
+
+  const advanceWorldTime: IDemoEngine['advanceWorldTime'] = target => queue.enqueue(async () => {
+    const { worldTimeMs } = target;
+    const elapsedMs = worldTimeMs - clock.now();
+    if (target.epoch !== epoch || !isDemoWorldTime(worldTimeMs) || elapsedMs > MAX_DEMO_TIME_ADVANCE_MS) {
+      throw errors.unavailable();
+    }
+    if (elapsedMs <= 0) {
+      return false;
+    }
+
+    const nextClock = createScaledClock({ initial: { timeScale: clock.getScale(), worldTimeMs }, realTime });
+    await runCheckpoint(worldTimeMs);
+    clock = nextClock;
+    return true;
+  });
 
   const reset = (nextEpoch: string): Promise<void> => queue.enqueue(async () => {
     const seeded = await prepareDemoWarehouse(options, await loadSeed(options.seed), true);
@@ -525,6 +544,7 @@ export const createEngineWithTasks = async (
   };
 
   return {
+    advanceWorldTime,
     checkpoint,
     epoch: () => epoch,
     getClockSnapshot: () => clock.getSnapshot(),

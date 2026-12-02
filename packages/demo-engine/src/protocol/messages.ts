@@ -1,6 +1,8 @@
+import type { DemoTimeTargetValue } from './demoTime';
 import type { DemoPersonaListItemValue } from './personas';
 
 export const EngineControlCommand = {
+  ADVANCE_TIME: 'advance_time',
   LIST_PERSONAS: 'list_personas',
   RESET: 'reset',
 } as const;
@@ -25,11 +27,15 @@ export type EngineClientMessageValue
     | EngineSubscribeMessageValue
     | EngineUnsubscribeMessageValue;
 
-export interface EngineControlMessageValue {
-  command: EngineControlCommand;
+export type EngineControlMessageValue = EngineControlRequestValue & {
   requestId: string;
   type: 'control';
-}
+};
+
+export type EngineControlRequestValue
+  = | { command: typeof EngineControlCommand.ADVANCE_TIME; target: DemoTimeTargetValue }
+    | { command: typeof EngineControlCommand.LIST_PERSONAS }
+    | { command: typeof EngineControlCommand.RESET };
 
 export interface EngineControlResultMessageValue {
   personas?: DemoPersonaListItemValue[];
@@ -86,6 +92,7 @@ export interface EngineStatusValue {
   role: typeof ENGINE_ROLES[number];
   storage: typeof ENGINE_STORAGE_KINDS[number];
   storageHealth: typeof ENGINE_STORAGE_HEALTHS[number];
+  timeRevision?: number | undefined;
 }
 
 export interface EngineSubscribedMessageValue {

@@ -1,8 +1,10 @@
 import type { IDemoEngine } from '../../core/engine/engineTypes';
 import type {
   EngineClientMessageValue,
+  EngineControlMessageValue,
   EngineHostMessageValue,
   EngineRequestMessageValue,
+  EngineStatusMessageValue,
 } from '../../protocol/index';
 
 import { createTestEngine } from '../../core/engine/testing/engineHarness';
@@ -38,8 +40,12 @@ export const createEngineHostStub = async (hostPort: MessagePort): Promise<Engin
   let mode: EngineHostStubMode = 'serve';
   let gate: Promise<void> | undefined;
   let resetCounter = 0;
+  let status: EngineStatusMessageValue | undefined;
 
   const send = (message: EngineHostMessageValue, transfer: Transferable[] = []): void => {
+    if (message.type === 'status') {
+      status = message;
+    }
     sent.push(message);
     hostPort.postMessage(message, transfer);
   };
@@ -67,9 +73,18 @@ export const createEngineHostStub = async (hostPort: MessagePort): Promise<Engin
     send(serialized.message, serialized.transfer);
   };
 
-  const serveControl = async (requestId: string, command: EngineControlCommand): Promise<void> => {
+  const serveControl = async (message: EngineControlMessageValue): Promise<void> => {
+    const { command, requestId } = message;
     if (command === EngineControlCommand.LIST_PERSONAS) {
       send({ personas: [...engine.listPersonas()], requestId, type: 'control_result' });
+
+      return;
+    }
+    if (command === EngineControlCommand.ADVANCE_TIME) {
+      if (await engine.advanceWorldTime(message.target) && status !== undefined) {
+        send({ ...status, timeRevision: (status.timeRevision ?? 0) + 1 });
+      }
+      send({ requestId, type: 'control_result' });
 
       return;
     }
@@ -108,7 +123,7 @@ export const createEngineHostStub = async (hostPort: MessagePort): Promise<Engin
         break;
       case 'control':
         if (mode === 'serve') {
-          await serveControl(message.requestId, message.command);
+          await serveControl(message);
         }
         else {
           replyUnserved(message.requestId);

@@ -7,6 +7,7 @@ import type {
   DemoPersonaListItemValue,
   EngineClientMessageValue,
   EngineControlMessageValue,
+  EngineControlRequestValue,
   EngineControlResultMessageValue,
   EngineHostMessageValue,
   EngineRequestMessageValue,
@@ -17,6 +18,7 @@ import type {
   EngineConnectionOptionsValue,
   EngineConnectionStatusValue,
   EngineSubscriptionHandlersValue,
+  IDemoTimeControl,
   IEngineConnection,
 } from './types';
 
@@ -48,11 +50,23 @@ const invokeHandler = (handlerName: string, call: () => void): void => {
   }
 };
 
+const notifyListeners = <TArgs extends unknown[]>(
+  handlerName: string,
+  listeners: Set<(...args: TArgs) => void>,
+  ...args: TArgs
+): void => {
+  for (const listener of [...listeners]) {
+    invokeHandler(handlerName, () => {
+      listener(...args);
+    });
+  }
+};
+
 export const connectToEngine = (port: IEnginePort, options: EngineConnectionOptionsValue = {}): IEngineConnection => {
   const requestTimeoutMs = options.requestTimeoutMs ?? ENGINE_REQUEST_TIMEOUT_MS;
   const pendingReplies = new Map<string, PendingReplyValue>();
-  const subscriptions = new Map<string, EngineSubscriptionHandlersValue>();
   const resetListeners = new Set<(epoch: string) => void>();
+  const subscriptions = new Map<string, EngineSubscriptionHandlersValue>();
   const statusListeners = new Set<(status: EngineConnectionStatusValue) => void>();
   let decodeEvent: typeof import('../protocol/decodeEvent').decodeEvent | undefined;
   let waitingForEventCodec: EngineHostMessageValue[] | undefined;
@@ -81,11 +95,11 @@ export const connectToEngine = (port: IEnginePort, options: EngineConnectionOpti
 
   const assertAvailable = (): void => {
     if (isClosed) {
-      throw createUnavailableError('the connection is closed');
+      throw createUnavailableError('closed connection');
     }
 
     if (lastStatus?.state === 'unavailable') {
-      throw createUnavailableError('the engine is not running');
+      throw createUnavailableError('engine unavailable');
     }
   };
 
@@ -113,7 +127,7 @@ export const connectToEngine = (port: IEnginePort, options: EngineConnectionOpti
       };
 
       const handleTimeout = (): void => {
-        fail(createUnavailableError('the request timed out'));
+        fail(createUnavailableError('request timeout'));
         sendAbort(requestId);
       };
 
@@ -133,7 +147,7 @@ export const connectToEngine = (port: IEnginePort, options: EngineConnectionOpti
       }
       catch (error) {
         console.log('> EngineConnection -> awaitReply:', { error, requestId });
-        fail(createUnavailableError('the message could not be sent'));
+        fail(createUnavailableError('send failed'));
       }
     });
 
@@ -158,7 +172,7 @@ export const connectToEngine = (port: IEnginePort, options: EngineConnectionOpti
     const reply = await awaitReply(message, signal, transfer);
 
     if (reply.type !== 'response') {
-      throw createUnavailableError('the reply does not match the request');
+      throw createUnavailableError('unexpected reply');
     }
 
     try {
@@ -167,35 +181,45 @@ export const connectToEngine = (port: IEnginePort, options: EngineConnectionOpti
     catch (error) {
       console.log('> EngineConnection -> fetchFromEngine:', { error, requestId });
 
-      throw createUnavailableError('the reply could not be restored');
+      throw createUnavailableError('invalid response');
     }
   };
 
-  const callControl = async (command: EngineControlCommand): Promise<EngineControlResultMessageValue> => {
+  const callControl = async (request: EngineControlRequestValue): Promise<EngineControlResultMessageValue> => {
     assertAvailable();
 
     const requestId = nextId('control');
-    const reply = await awaitReply({ command, requestId, type: 'control' }, undefined, undefined);
+    const reply = await awaitReply({ ...request, requestId, type: 'control' }, undefined, undefined);
 
     if (reply.type !== 'control_result') {
-      throw createUnavailableError('the reply does not match the request');
+      throw createUnavailableError('unexpected reply');
     }
 
     return reply;
   };
 
   const listPersonas = async (): Promise<readonly DemoPersonaListItemValue[]> => {
-    const { personas } = await callControl(EngineControlCommand.LIST_PERSONAS);
+    const { personas } = await callControl({ command: EngineControlCommand.LIST_PERSONAS });
 
     if (personas === undefined) {
-      throw createUnavailableError('the personas are missing in the reply');
+      throw createUnavailableError('missing personas');
     }
 
     return personas;
   };
 
   const reset = async (): Promise<void> => {
-    await callControl(EngineControlCommand.RESET);
+    await callControl({ command: EngineControlCommand.RESET });
+  };
+
+  const getWorldTimeEpoch = (): string | undefined =>
+    !isClosed && lastStatus?.state === 'ready' && lastStatus.timeRevision !== undefined ? lastStatus.epoch : undefined;
+
+  const advanceWorldTime: IDemoTimeControl['advance'] = async (target) => {
+    if (getWorldTimeEpoch() !== target.epoch) {
+      throw createUnavailableError('stale demo world');
+    }
+    await callControl({ command: EngineControlCommand.ADVANCE_TIME, target });
   };
 
   const subscribe = (channel: string, headers: Headers, handlers: EngineSubscriptionHandlersValue): (() => void) => {
@@ -239,12 +263,7 @@ export const connectToEngine = (port: IEnginePort, options: EngineConnectionOpti
 
   const publishStatus = (status: EngineConnectionStatusValue): void => {
     lastStatus = status;
-
-    for (const listener of [...statusListeners]) {
-      invokeHandler('onStatus', () => {
-        listener(status);
-      });
-    }
+    notifyListeners('onStatus', statusListeners, status);
   };
 
   const rejectPendingReplies = (reason: string, isAbortRequested: boolean): void => {
@@ -264,7 +283,7 @@ export const connectToEngine = (port: IEnginePort, options: EngineConnectionOpti
         break;
       case 'engine_unavailable':
         publishStatus({ reason: message.reason, state: 'unavailable' });
-        rejectPendingReplies('the engine is not running', true);
+        rejectPendingReplies('engine unavailable', true);
         break;
       case 'events': {
         const handlers = subscriptions.get(message.subscriptionId);
@@ -279,16 +298,11 @@ export const connectToEngine = (port: IEnginePort, options: EngineConnectionOpti
         break;
       }
       case 'reset_done':
-        for (const listener of [...resetListeners]) {
-          invokeHandler('onReset', () => {
-            listener(message.epoch);
-          });
-        }
-
+        notifyListeners('onReset', resetListeners, message.epoch);
         break;
       case 'status': {
-        const { coordination, epoch, role, storage, storageHealth } = message;
-        publishStatus({ coordination, epoch, role, state: 'ready', storage, storageHealth });
+        const { type: _type, ...status } = message;
+        publishStatus({ ...status, state: 'ready' });
         break;
       }
       case 'subscribed': {
@@ -315,7 +329,7 @@ export const connectToEngine = (port: IEnginePort, options: EngineConnectionOpti
         break;
       }
       case 'transport_error':
-        pendingReplies.get(message.requestId)?.fail(createUnavailableError('the engine reported a transport error'));
+        pendingReplies.get(message.requestId)?.fail(createUnavailableError('transport error'));
         break;
     }
   };
@@ -376,7 +390,7 @@ export const connectToEngine = (port: IEnginePort, options: EngineConnectionOpti
     waitingForEventCodec = undefined;
     port.removeEventListener('message', handleMessage);
 
-    rejectPendingReplies('the connection is closed', false);
+    rejectPendingReplies('closed connection', false);
 
     for (const subscriptionId of [...subscriptions.keys()]) {
       postToEngine({ subscriptionId, type: 'unsubscribe' });
@@ -396,6 +410,10 @@ export const connectToEngine = (port: IEnginePort, options: EngineConnectionOpti
       listPersonas,
       onReset: listener => addListener(resetListeners, listener),
       reset,
+      time: {
+        advance: advanceWorldTime,
+        getEpoch: getWorldTimeEpoch,
+      },
     },
     fetch: fetchFromEngine,
     onStatus,

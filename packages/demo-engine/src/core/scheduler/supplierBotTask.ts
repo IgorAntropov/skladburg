@@ -6,6 +6,7 @@ import type { SchedulerCommandTaskValue } from './scheduler';
 export const createDeferredSupplierBotTask = (runtime: IModuleRuntime): SchedulerCommandTaskValue => ({
   id: 'supplier-bots',
   intervalMs: 60_000,
+  isCoalesced: true,
   runCommands: async (): Promise<void> => {
     const { read } = runtime;
     const hasPendingDeals = read.list('salesTerms').some(terms => terms.isAutoConfirmEnabled

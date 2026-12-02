@@ -79,7 +79,6 @@ export const syncQueriesWithRealtime = (options: SyncQueriesWithRealtimeOptionsV
       if (!desiredChannels.has(channel)) {
         channelSubscriptions.delete(channel);
         unsubscribe();
-        console.log('> syncQueriesWithRealtime -> unsubscribe:', { channel });
       }
     }
 
@@ -88,7 +87,6 @@ export const syncQueriesWithRealtime = (options: SyncQueriesWithRealtimeOptionsV
         channelSubscriptions.set(channel, realtime.subscribe(channel, (batch) => {
           handleBatch(channel, batch);
         }));
-        console.log('> syncQueriesWithRealtime -> subscribe:', { channel });
       }
     }
   };
@@ -109,9 +107,19 @@ export const syncQueriesWithRealtime = (options: SyncQueriesWithRealtimeOptionsV
     }
   });
 
-  const unsubscribeFromReset = demoControl?.onReset((epoch) => {
-    console.log('> syncQueriesWithRealtime -> reset:', { epoch });
+  const invalidateQueries = (): void => {
     void queryClient.invalidateQueries();
+  };
+  const unsubscribeFromReset = demoControl?.onReset(invalidateQueries);
+  let timeRevision: number | undefined;
+  const unsubscribeFromTimeChange = demoControl?.onStatus((status) => {
+    if (status.state !== 'ready' || status.timeRevision === undefined) {
+      return;
+    }
+    if (timeRevision !== undefined && timeRevision !== status.timeRevision) {
+      invalidateQueries();
+    }
+    timeRevision = status.timeRevision;
   });
 
   reconcileChannels();
@@ -124,6 +132,7 @@ export const syncQueriesWithRealtime = (options: SyncQueriesWithRealtimeOptionsV
     isStopped = true;
     unsubscribeFromCache();
     unsubscribeFromReset?.();
+    unsubscribeFromTimeChange?.();
 
     for (const unsubscribe of channelSubscriptions.values()) {
       unsubscribe();

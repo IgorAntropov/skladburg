@@ -55,6 +55,31 @@ afterEach(() => {
 });
 
 describe('connectToEngine control', () => {
+  it('only enables clock controls for a compatible leader in the same epoch', async () => {
+    const { connection, stub } = await createClientHarness();
+    const { time } = connection.control;
+    if (time === undefined) {
+      throw new Error('Expected the time controller');
+    }
+    const onStatus = vi.fn();
+    connection.onStatus(onStatus);
+
+    stub.send({ ...LEADER_STATUS, type: 'status' });
+    await vi.waitFor(() => {
+      expect(onStatus).toHaveBeenCalledWith(LEADER_READY);
+    });
+    expect(time.getEpoch()).toBeUndefined();
+    await expect(time.advance({ epoch: LEADER_STATUS.epoch, worldTimeMs: 1 })).rejects.toMatchObject({ code: Code.Unavailable });
+    expect(stub.received).toHaveLength(0);
+
+    stub.send({ ...FOLLOWER_STATUS, timeRevision: 1, type: 'status' });
+    await vi.waitFor(() => {
+      expect(time.getEpoch()).toBe(FOLLOWER_STATUS.epoch);
+    });
+    await expect(time.advance({ epoch: LEADER_STATUS.epoch, worldTimeMs: 1 })).rejects.toMatchObject({ code: Code.Unavailable });
+    expect(stub.received).toHaveLength(0);
+  });
+
   it('lists the personas of the engine', async () => {
     const { connection, stub } = await createClientHarness();
 

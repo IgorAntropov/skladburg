@@ -4,6 +4,7 @@ export {
   type DemoScenarioValue,
   WAREHOUSE_YARD_MORNING,
 } from '../protocol/demoScenario';
+export type { DemoTimeTargetValue } from '../protocol/demoTime';
 export {
   DEMO_USER_HEADER,
   DemoPersonaGroup,
@@ -20,6 +21,7 @@ export type {
   EngineConnectionOptionsValue,
   EngineConnectionStatusValue,
   EngineSubscriptionHandlersValue,
+  IDemoTimeControl,
   IEngineConnection,
   IEngineControl,
 } from './types';

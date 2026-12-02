@@ -50,6 +50,7 @@ export const createEngineHost = (options: CreateEngineHostOptionsValue): IEngine
   let leader: ILeaderService | undefined;
   let leaderStorage: EngineStatusValue['storage'] = 'memory';
   let storageHealth: StorageHealthValue = 'ok';
+  let timeRevision = 0;
   let releaseLock: () => void = () => undefined;
   let cancelLeaderRetry: (() => void) | undefined;
   let leaderRetryAttempt = 0;
@@ -98,11 +99,11 @@ export const createEngineHost = (options: CreateEngineHostOptionsValue): IEngine
   };
 
   const announceLeader = (service: ILeaderService): void => {
-    postToChannel({ epoch: service.epoch(), storage: leaderStorage, storageHealth, type: 'leader_ready' });
+    postToChannel({ epoch: service.epoch(), storage: leaderStorage, storageHealth, timeRevision, type: 'leader_ready' });
   };
 
   const postLeaderStatus = (epoch: string): void => {
-    postToPort({ coordination, epoch, role: 'leader', storage: leaderStorage, storageHealth, type: 'status' });
+    postToPort({ coordination, epoch, role: 'leader', storage: leaderStorage, storageHealth, timeRevision, type: 'status' });
   };
 
   const handleStorageHealthChange = (health: StorageHealthValue): void => {
@@ -145,6 +146,13 @@ export const createEngineHost = (options: CreateEngineHostOptionsValue): IEngine
       generateId: options.generateId,
       lockManager,
       onReset: handleReset,
+      onWorldTimeChanged: (epoch) => {
+        if (leader?.epoch() === epoch) {
+          timeRevision = Math.max(timeRevision + 1, started.engine.getClockSnapshot().worldTimeMs);
+          postLeaderStatus(epoch);
+          announceLeader(leader);
+        }
+      },
       ownTabId: tabId,
       sendToTab,
       tickIntervalMs: options.tickIntervalMs ?? TICK_INTERVAL_MS,
@@ -155,6 +163,7 @@ export const createEngineHost = (options: CreateEngineHostOptionsValue): IEngine
     closeStorage = started.closeStorage;
     leaderStorage = started.storage;
     storageHealth = started.storageHealth;
+    timeRevision = started.engine.getClockSnapshot().worldTimeMs;
     postLeaderStatus(service.epoch());
 
     for (const subscription of pending.subscriptions) {
@@ -328,6 +337,7 @@ export const createEngineHost = (options: CreateEngineHostOptionsValue): IEngine
             epoch: message.epoch,
             storage: message.storage,
             storageHealth: message.storageHealth,
+            timeRevision: message.timeRevision,
           });
         }
 

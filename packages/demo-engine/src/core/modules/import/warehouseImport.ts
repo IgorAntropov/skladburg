@@ -71,15 +71,12 @@ interface WarehousePreviewValue {
   rows: ImportRow[];
 }
 
-const cellField = (path: string): string => {
-  switch (path) {
-    case 'rack_footprint.depth_mm': return 'rack_depth_mm';
-    case 'rack_footprint.origin.x_mm': return 'rack_x_mm';
-    case 'rack_footprint.origin.z_mm': return 'rack_z_mm';
-    case 'rack_footprint.width_mm': return 'rack_width_mm';
-    default: return path;
-  }
-};
+const CELL_FIELDS = new Map([
+  ['rack_footprint.depth_mm', 'rack_depth_mm'],
+  ['rack_footprint.origin.x_mm', 'rack_x_mm'],
+  ['rack_footprint.origin.z_mm', 'rack_z_mm'],
+  ['rack_footprint.width_mm', 'rack_width_mm'],
+]);
 
 const stockIssue = (path: string): { field: string; line: number | undefined } => {
   const match = /^lines\[([0-9]+)\](?:\.(.+))?$/u.exec(path);
@@ -106,7 +103,7 @@ const prepareWarehouseImport = (
     const entries = mapWarehouseCellRows(rows, columns);
     const valid = entries.filter(({ cell, row }) => {
       for (const issue of validator.collect(WarehouseCellInputSchema, cell)) {
-        addWarehouseRowError(row, columns, cellField(issue.fieldPath), issue.ruleId);
+        addWarehouseRowError(row, columns, CELL_FIELDS.get(issue.fieldPath) ?? issue.fieldPath, issue.ruleId);
       }
       return row.errors.length === 0;
     });
@@ -115,7 +112,7 @@ const prepareWarehouseImport = (
     for (const issue of plan.violations) {
       const row = valid[issue.index]?.row;
       if (row !== undefined) {
-        addWarehouseRowError(row, columns, cellField(issue.fieldPath), issue.ruleId);
+        addWarehouseRowError(row, columns, CELL_FIELDS.get(issue.fieldPath) ?? issue.fieldPath, issue.ruleId);
       }
     }
 

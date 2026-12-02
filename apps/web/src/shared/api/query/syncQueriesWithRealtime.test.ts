@@ -24,7 +24,10 @@ import type { ApiErrorValue } from '../errors/apiErrorTypes';
 import type { IRealtimeChannel } from '../realtime/realtimeTypes';
 import type { FakeRealtimeSourceValue } from '../realtime/testing/createFakeRealtimeSource';
 import type { ManualFrameSchedulerValue } from '../realtime/testing/createManualFrameScheduler';
-import type { IDemoControl } from '../transport/demo';
+import type {
+  DemoEngineStatusValue,
+  IDemoControl,
+} from '../transport/demo';
 import type { RealtimeEventCaseValue } from './apiQueryMetaTypes';
 
 import { createActingContextStore } from '../context/createActingContextStore';
@@ -63,11 +66,13 @@ const createSupportAccessChangedEvent = (seq: number): Event =>
 interface FakeDemoControlValue {
   control: IDemoControl;
   emitReset: (epoch: string) => void;
+  emitTimeChange: (timeRevision: number) => void;
   unsubscribeReset: ReturnType<typeof vi.fn<() => void>>;
 }
 
 const createFakeDemoControl = (): FakeDemoControlValue => {
   const listeners = new Set<(epoch: string) => void>();
+  const statusListeners = new Set<(status: DemoEngineStatusValue) => void>();
   const unsubscribeReset = vi.fn<() => void>();
 
   return {
@@ -81,12 +86,31 @@ const createFakeDemoControl = (): FakeDemoControlValue => {
           unsubscribeReset();
         };
       },
-      onStatus: () => () => undefined,
+      onStatus: (listener) => {
+        statusListeners.add(listener);
+
+        return () => {
+          statusListeners.delete(listener);
+        };
+      },
       reset: () => Promise.resolve(),
     },
     emitReset: (epoch) => {
       listeners.forEach((listener) => {
         listener(epoch);
+      });
+    },
+    emitTimeChange: (timeRevision) => {
+      statusListeners.forEach((listener) => {
+        listener({
+          coordination: 'single-tab',
+          epoch: 'epoch-1',
+          role: 'leader',
+          state: 'ready',
+          storage: 'memory',
+          storageHealth: 'ok',
+          timeRevision,
+        });
       });
     },
     unsubscribeReset,
@@ -529,5 +553,28 @@ describe('syncQueriesWithRealtime', () => {
       }).not.toThrow();
       expect(demo.unsubscribeReset).toHaveBeenCalledTimes(1);
     });
+  });
+
+  it('updates queries on a world time change without replacing subscriptions and stops listening on cleanup', async () => {
+    const demo = createFakeDemoControl();
+    await addQuery('warehouses', [ORGANIZATION_CHANNEL]);
+    await addQuery('world-clock', undefined);
+    const stop = sync(demo.control);
+
+    demo.emitTimeChange(0);
+    expect(invalidateSpy).not.toHaveBeenCalled();
+    demo.emitTimeChange(1);
+    demo.emitTimeChange(1);
+
+    expect(invalidateSpy).toHaveBeenCalledExactlyOnceWith();
+    expect(isInvalidated('world-clock')).toBe(true);
+    expect(isInvalidated('warehouses')).toBe(true);
+    expect(subscribeSpy).toHaveBeenCalledTimes(1);
+    expect(source.subscriptions[0]?.isClosed()).toBe(false);
+
+    stop();
+    demo.emitTimeChange(2);
+
+    expect(invalidateSpy).toHaveBeenCalledTimes(1);
   });
 });

@@ -6,6 +6,7 @@ import {
   useMemo,
 } from 'react';
 
+import { useWorldClockMinute } from '@/shared/api';
 import { useI18n } from '@/shared/i18n';
 import { cn } from '@/shared/lib/cn';
 import {
@@ -15,7 +16,6 @@ import {
 } from '@/shared/ui';
 
 import { useWorldClockQuery } from '../api/useWorldClockQuery';
-import { useWorldClockMinute } from '../lib/useWorldClockMinute';
 
 const ROOT_CLASS_NAME = [
   'flex min-h-5 shrink-0 items-center gap-1.5 whitespace-nowrap text-sm leading-5 text-on-panel',

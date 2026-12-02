@@ -1,4 +1,6 @@
 export type { ApiClient } from './client/apiClientTypes';
+export { projectWorldTime } from './clock/projectWorldTime';
+export { useWorldClockMinute } from './clock/useWorldClockMinute';
 export type {
   CommandOptionsValue,
   CommandValue,
@@ -59,6 +61,14 @@ export type { ReturnToDefaultPersonaOnDemoResetOptionsValue } from './query/retu
 export { returnToDefaultPersonaOnDemoReset } from './query/returnToDefaultPersonaOnDemoReset';
 export type { SyncQueriesWithRealtimeOptionsValue } from './query/syncQueriesWithRealtime';
 export { syncQueriesWithRealtime } from './query/syncQueriesWithRealtime';
+export {
+  createWorldClockQueryOptions,
+  readWorldClock,
+} from './query/worldClockQueryOptions';
+export type {
+  WorldClockReadingValue,
+  WorldClockSnapshotValue,
+} from './query/worldClockTypes';
 export { ApiRuntimeProvider } from './react/ApiRuntimeProvider';
 export {
   useActingContext,

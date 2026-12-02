@@ -63,6 +63,7 @@ export const createEngineProbe = (inner: IDemoEngine): EngineProbeValue => {
   };
 
   const engine: IDemoEngine = {
+    advanceWorldTime: target => inner.advanceWorldTime(target),
     checkpoint: () => {
       checkpoints += 1;
 

@@ -1,5 +1,6 @@
 import type {
   EngineClientMessageValue,
+  EngineControlMessageValue,
   EngineControlResultMessageValue,
   EngineHostMessageValue,
   HeaderPairValue,
@@ -10,6 +11,7 @@ import {
   DemoPersonaGroup,
   DemoPersonaKind,
 } from './constants';
+import { isDemoWorldTime } from './demoTime';
 import {
   ENGINE_COORDINATIONS,
   ENGINE_ROLES,
@@ -51,7 +53,10 @@ const isArrayBufferList = (value: unknown): value is ArrayBuffer[] =>
 const isHttpStatus = (value: unknown): value is number =>
   typeof value === 'number' && Number.isInteger(value) && value >= MIN_HTTP_STATUS && value <= MAX_HTTP_STATUS;
 
-const hasValue = <T>(values: readonly T[], value: unknown): value is T => values.some(candidate => candidate === value);
+const hasValue = <T>(values: readonly T[], value: unknown): value is T => {
+  const candidates: readonly unknown[] = values;
+  return candidates.includes(value);
+};
 
 const readPersona = (value: unknown): DemoPersonaListItemValue | undefined => {
   if (!isRecord(value)) {
@@ -120,16 +125,28 @@ const readControlResult = (data: Record<string, unknown>): EngineControlResultMe
   return parsedPersonas === undefined ? undefined : { personas: parsedPersonas, requestId, type: 'control_result' };
 };
 
+const readControlMessage = (data: Record<string, unknown>): EngineControlMessageValue | undefined => {
+  const { command, requestId, target } = data;
+  if (!isString(requestId) || !hasValue(Object.values(EngineControlCommand), command)) {
+    return undefined;
+  }
+  if (command !== EngineControlCommand.ADVANCE_TIME) {
+    return { command, requestId, type: 'control' };
+  }
+  if (!isRecord(target) || !isString(target.epoch) || !isDemoWorldTime(target.worldTimeMs)) {
+    return undefined;
+  }
+  return { command, requestId, target: { epoch: target.epoch, worldTimeMs: target.worldTimeMs }, type: 'control' };
+};
+
 const readClientMessage = (data: Record<string, unknown>): EngineClientMessageValue | undefined => {
-  const { body, channel, command, headers, method, requestId, subscriptionId, url } = data;
+  const { body, channel, headers, method, requestId, subscriptionId, url } = data;
 
   switch (data.type) {
     case 'abort':
       return isString(requestId) ? { requestId, type: 'abort' } : undefined;
     case 'control':
-      return isString(requestId) && hasValue(Object.values(EngineControlCommand), command)
-        ? { command, requestId, type: 'control' }
-        : undefined;
+      return readControlMessage(data);
     case 'request':
       return isString(requestId) && isString(url) && isString(method) && isHeaderPairList(headers) && isArrayBuffer(body)
         ? { body, headers, method, requestId, type: 'request', url }
@@ -161,6 +178,7 @@ const readHostMessage = (data: Record<string, unknown>): EngineHostMessageValue 
     storage,
     storageHealth,
     subscriptionId,
+    timeRevision,
     type,
   } = data;
 
@@ -183,7 +201,15 @@ const readHostMessage = (data: Record<string, unknown>): EngineHostMessageValue 
         && hasValue(ENGINE_ROLES, role)
         && hasValue(ENGINE_STORAGE_KINDS, storage)
         && hasValue(ENGINE_STORAGE_HEALTHS, storageHealth)
-        ? { coordination, epoch, role, storage, storageHealth, type }
+        ? {
+            coordination,
+            epoch,
+            role,
+            storage,
+            storageHealth,
+            timeRevision: isDemoWorldTime(timeRevision) ? timeRevision : undefined,
+            type,
+          }
         : undefined;
     case 'subscribed':
       return isString(subscriptionId) && isString(epoch) && typeof seq === 'bigint'

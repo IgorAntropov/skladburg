@@ -36,6 +36,7 @@ export interface CreateLeaderServiceOptionsValue {
   generateId: () => string;
   lockManager: ILockManager | undefined;
   onReset: (epoch: string) => void;
+  onWorldTimeChanged: (epoch: string) => void;
   ownTabId: string;
   sendToTab: (tabId: string, message: EngineHostMessageValue) => void;
   tickIntervalMs: number;
@@ -308,15 +309,21 @@ export const createLeaderService = (options: CreateLeaderServiceOptionsValue): I
     const call = beginCall(tabId, message.requestId);
 
     try {
+      if (message.command === EngineControlCommand.LIST_PERSONAS) {
+        send(tabId, { personas: [...engine.listPersonas()], requestId: message.requestId, type: 'control_result' });
+        return;
+      }
+
       if (message.command === EngineControlCommand.RESET) {
         await resetEngine();
-
-        if (!call.isAborted()) {
-          send(tabId, { requestId: message.requestId, type: 'control_result' });
-        }
       }
-      else {
-        send(tabId, { personas: [...engine.listPersonas()], requestId: message.requestId, type: 'control_result' });
+      else if (await engine.advanceWorldTime(message.target)) {
+        options.onWorldTimeChanged(message.target.epoch);
+        handleTickTimer();
+      }
+
+      if (!call.isAborted()) {
+        send(tabId, { requestId: message.requestId, type: 'control_result' });
       }
     }
     catch (error) {

@@ -4,7 +4,7 @@ import {
   it,
 } from 'vitest';
 
-import type { WorldClockSnapshotValue } from './worldClockTypes';
+import type { WorldClockSnapshotValue } from '../query/worldClockTypes';
 
 import { projectWorldTime } from './projectWorldTime';
 

@@ -28,6 +28,7 @@ export {
   type EngineClientMessageValue,
   EngineControlCommand,
   type EngineControlMessageValue,
+  type EngineControlRequestValue,
   type EngineControlResultMessageValue,
   type EngineEventsMessageValue,
   type EngineHostMessageValue,

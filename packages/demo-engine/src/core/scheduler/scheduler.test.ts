@@ -6,7 +6,10 @@ import {
 } from 'vitest';
 
 import type { IStateTransaction } from '../state/index';
-import type { SchedulerTaskValue } from './scheduler';
+import type {
+  SchedulerTaskValue,
+  SchedulerTransactionTaskValue,
+} from './scheduler';
 
 import { createEngineWithTasks } from '../engine/createEngine';
 import {
@@ -128,6 +131,22 @@ describe('createScheduler', () => {
     await scheduler.tick();
 
     expect(dueTimes).toHaveLength(4);
+  });
+
+  it('runs a coalesced transactional poll once after a long jump and preserves other due times', async () => {
+    const { realTime, scheduler } = createFixture(3);
+    const run = vi.fn<SchedulerTransactionTaskValue['run']>();
+    const runPoll = vi.fn<SchedulerTransactionTaskValue['run']>();
+    const dayMs = 24 * 60 * 60_000;
+    scheduler.register({ id: 'poll', intervalMs: 1_000, isCoalesced: true, run: runPoll });
+    scheduler.register({ id: 'hourly', intervalMs: dayMs / 24, run });
+
+    realTime.advance(dayMs);
+    await scheduler.tick();
+
+    expect(runPoll.mock.calls.map(([, dueAtMs]) => dueAtMs)).toEqual([START_MS + 1_000]);
+    expect(run.mock.calls.map(([, dueAtMs]) => dueAtMs)).toEqual([START_MS + dayMs / 24, START_MS + dayMs / 12]);
+    expect(scheduler.readDueAtMs()).toEqual({ hourly: START_MS + dayMs / 8, poll: START_MS + dayMs + 1_000 });
   });
 
   it('runs due tasks in the order of their due time, then of their registration', async () => {

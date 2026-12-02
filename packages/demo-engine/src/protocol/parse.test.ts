@@ -62,6 +62,7 @@ describe('parseEngineClientMessage', () => {
     { subscriptionId: 's1', type: 'unsubscribe' },
     { command: EngineControlCommand.LIST_PERSONAS, requestId: 'c1', type: 'control' },
     { command: EngineControlCommand.RESET, requestId: 'c2', type: 'control' },
+    { command: EngineControlCommand.ADVANCE_TIME, requestId: 'c3', target: { epoch: 'e1', worldTimeMs: 1 }, type: 'control' },
   ])('accepts a valid $type message and strips unknown fields', (valid) => {
     expect(parseEngineClientMessage({ ...valid, extra: 1 })).toEqual(valid);
     expect(console.log).not.toHaveBeenCalled();
@@ -76,6 +77,9 @@ describe('parseEngineClientMessage', () => {
     { type: 'nonsense' },
     { requestId: 7, type: 'abort' },
     { command: 'format_disk', requestId: 'c1', type: 'control' },
+    ...[undefined, { epoch: 'e1', worldTimeMs: 0 }, { epoch: 'e1', worldTimeMs: 1.5 }, { epoch: 1, worldTimeMs: 1 }].map(target => ({
+      command: EngineControlCommand.ADVANCE_TIME, requestId: 'c1', target, type: 'control',
+    })),
     { body: new ArrayBuffer(0), headers: [['a']], method: 'POST', requestId: 'r1', type: 'request', url: 'u' },
     { body: new Uint8Array(1), headers: [], method: 'POST', requestId: 'r1', type: 'request', url: 'u' },
     { channel: 'org:1', headers: 'x', subscriptionId: 's1', type: 'subscribe' },
@@ -106,6 +110,15 @@ describe('parseEngineHostMessage', () => {
     { reason: 'start_failed', type: 'engine_unavailable' },
     { coordination: 'shared', epoch: 'e1', role: 'leader', storage: 'indexed-db', storageHealth: 'ok', type: 'status' },
     { coordination: 'shared', epoch: 'e1', role: 'follower', storage: 'memory', storageHealth: 'failing', type: 'status' },
+    {
+      coordination: 'shared',
+      epoch: 'e1',
+      role: 'leader',
+      storage: 'memory',
+      storageHealth: 'ok',
+      timeRevision: 1,
+      type: 'status',
+    },
     { coordination: 'single-tab', epoch: 'e1', role: 'leader', storage: 'indexed-db', storageHealth: 'ok', type: 'status' },
   ])('accepts a valid $type message and strips unknown fields', (valid) => {
     expect(parseEngineHostMessage({ ...valid, extra: 1 })).toEqual(valid);

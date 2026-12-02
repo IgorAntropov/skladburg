@@ -66,6 +66,7 @@ export const createSupportBotTask = (runtime: IModuleRuntime): SchedulerTransact
   return {
     id: SUPPORT_BOT_TASK_ID,
     intervalMs: SUPPORT_BOT_INTERVAL_MS,
+    isCoalesced: true,
     run: (transaction) => {
       const dueRecords = transaction.list('supportBotQueue')
         .filter(record => record.dueAtMs <= transaction.worldTimeMs)

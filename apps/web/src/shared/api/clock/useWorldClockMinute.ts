@@ -3,7 +3,7 @@ import {
   useState,
 } from 'react';
 
-import type { WorldClockReadingValue } from './worldClockTypes';
+import type { WorldClockReadingValue } from '../query/worldClockTypes';
 
 import { nextTickDelayMs } from './nextTickDelayMs';
 import { projectWorldTime } from './projectWorldTime';

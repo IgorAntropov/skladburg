@@ -26,6 +26,7 @@ export type SchedulerTaskValue = SchedulerCommandTaskValue | SchedulerTransactio
 export interface SchedulerTransactionTaskValue {
   id: string;
   intervalMs: number;
+  isCoalesced?: boolean | undefined;
   run: (transaction: IStateTransaction, dueAtMs: number) => void;
 }
 
@@ -78,7 +79,7 @@ export const createScheduler = (options: CreateSchedulerOptionsValue): ISchedule
 
   const runEntry = async (entry: ScheduledEntryValue, nowMs: number): Promise<void> => {
     const { dueAtMs, task } = entry;
-    const intervals = 'runCommands' in task && task.isCoalesced === true ? Math.floor((nowMs - dueAtMs) / task.intervalMs) + 1 : 1;
+    const intervals = task.isCoalesced === true ? Math.floor((nowMs - dueAtMs) / task.intervalMs) + 1 : 1;
     entry.dueAtMs += intervals * task.intervalMs;
 
     try {

@@ -16,13 +16,7 @@ export const createDemoRuntime = async (options: CreateApiRuntimeOptionsValue): 
   const actingContext = createActingContextStore({ organizationId: undefined, userId: undefined });
   const demoControl = demo.createDemoControl(connection);
 
-  console.log('> createApiRuntime -> connect:', {
-    defaultOrganizationId: options.defaultOrganizationId,
-    mode: 'demo',
-  });
-
   const personas = await demoControl.listPersonas().catch((error: unknown) => {
-    console.log('> createApiRuntime -> listPersonas:', { error });
     connection.close();
 
     throw error;
@@ -34,7 +28,6 @@ export const createDemoRuntime = async (options: CreateApiRuntimeOptionsValue): 
   });
 
   if (persona === undefined) {
-    console.log('> createApiRuntime -> selectInitialPersona:', { organizationId: options.defaultOrganizationId });
     connection.close();
 
     throw new Error(`The demo engine has no persona for organization "${options.defaultOrganizationId}"`);

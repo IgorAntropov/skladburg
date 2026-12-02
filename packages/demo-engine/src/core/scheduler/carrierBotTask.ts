@@ -9,6 +9,7 @@ import {
 export const createDeferredCarrierBotTask = (runtime: IModuleRuntime): SchedulerCommandTaskValue => ({
   id: 'carrier-bots',
   intervalMs: CARRIER_BOT_RESPONSE_DELAY_MS,
+  isCoalesced: true,
   runCommands: async (): Promise<void> => {
     const { getWorldTimeMs, read } = runtime;
     const nowMs = getWorldTimeMs();

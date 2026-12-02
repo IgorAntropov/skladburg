@@ -68,9 +68,12 @@ const createDeferred = <T>(): DeferredValue<T> => {
   return { promise, reject, resolve };
 };
 
-const settle = (): Promise<void> => new Promise((resolve) => {
-  setTimeout(resolve, 0);
-});
+const settle = async (): Promise<void> => {
+  await vi.dynamicImportSettled();
+  await new Promise<void>((resolve) => {
+    setTimeout(resolve, 0);
+  });
+};
 
 interface FakeDemoControlValue {
   control: IDemoControl;

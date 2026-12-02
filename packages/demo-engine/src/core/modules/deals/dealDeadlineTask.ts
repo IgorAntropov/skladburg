@@ -49,6 +49,7 @@ const remindDeal = (runtime: IModuleRuntime, transaction: IStateTransaction, dea
 export const createDealDeadlineTask = (runtime: IModuleRuntime): SchedulerTransactionTaskValue => ({
   id: 'deal-deadline-reminders',
   intervalMs: DEAL_DEADLINE_RULES.pollIntervalMs,
+  isCoalesced: true,
   run: (transaction) => {
     const deals = transaction.list('deals').sort((current, prev) => compareIds(current.id, prev.id));
 

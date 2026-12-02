@@ -28,6 +28,7 @@ import {
   readErrorDetail,
 } from '../core/modules/testing/moduleHarness';
 import {
+  DEFAULT_ENGINE_SEED,
   SeedOrganizationId,
   SeedUserId,
 } from '../core/seed/index';
@@ -101,6 +102,64 @@ describe('engine hosts of two tabs', () => {
 
     expect(readLastStatus(follower)?.epoch).toBe(readLastStatus(leader)?.epoch);
     expect(readStatuses(follower)).toHaveLength(1);
+  });
+
+  it('forwards a world clock change from the follower, preserves subscriptions and does not reset either tab', async () => {
+    const { follower, leader } = await startPair();
+    const followerTime = follower.connection.control.time;
+    const leaderTime = leader.connection.control.time;
+    const epoch = readLastStatus(leader)?.epoch;
+    if (followerTime === undefined || leaderTime === undefined || epoch === undefined) {
+      throw new Error('Expected the time controller in both tabs');
+    }
+    const worldTimeMs = DEFAULT_ENGINE_SEED.worldStartMs + 5 * 60_000;
+    const target = { epoch, worldTimeMs };
+    const onReset = vi.fn();
+    follower.connection.control.onReset(onReset);
+    const recorded = subscribeRecorded(follower, CUSTOMER_CHANNEL, createCustomerHeaders());
+    await vi.waitFor(() => {
+      expect(recorded.positions).toHaveLength(1);
+    }, WAIT_OPTIONS);
+
+    expect(leaderTime.getEpoch()).toBe(epoch);
+    expect(followerTime.getEpoch()).toBe(epoch);
+    await followerTime.advance(target);
+    await vi.waitFor(() => {
+      expect(leader.messages.findLast(message => message.type === 'status')).toMatchObject({ timeRevision: worldTimeMs });
+      expect(follower.messages.findLast(message => message.type === 'status')).toMatchObject({ timeRevision: worldTimeMs });
+    }, WAIT_OPTIONS);
+    const statusCount = readStatuses(follower).length;
+    await followerTime.advance(target);
+    expect(onReset).not.toHaveBeenCalled();
+    expect(recorded.positions).toHaveLength(1);
+    expect(readStatuses(follower)).toHaveLength(statusCount);
+    expect((await harness.storage.load())?.meta.worldTimeMs).toBe(worldTimeMs);
+  });
+
+  it('notifies the follower after repeating the same clock advance in a reset world', async () => {
+    const { follower, leader } = await startPair();
+    const time = follower.connection.control.time;
+    const epoch = time?.getEpoch();
+    if (time === undefined || epoch === undefined) {
+      throw new Error('Expected the time controller in the follower');
+    }
+    const worldTimeMs = DEFAULT_ENGINE_SEED.worldStartMs + 5 * 60_000;
+    await time.advance({ epoch, worldTimeMs });
+    await vi.waitFor(() => {
+      expect(follower.messages.findLast(message => message.type === 'status')).toMatchObject({ timeRevision: worldTimeMs });
+    }, WAIT_OPTIONS);
+
+    await leader.connection.control.reset();
+    await vi.waitFor(() => {
+      expect(time.getEpoch()).not.toBe(epoch);
+    }, WAIT_OPTIONS);
+    const nextEpoch = time.getEpoch();
+    if (nextEpoch === undefined) {
+      throw new Error('Expected the clock controller in the reset world');
+    }
+    const previousStatusCount = readStatuses(follower).length;
+    await time.advance({ epoch: nextEpoch, worldTimeMs });
+    expect(readStatuses(follower)).toHaveLength(previousStatusCount + 1);
   });
 
   it('serves a request of the follower by the leader', async () => {

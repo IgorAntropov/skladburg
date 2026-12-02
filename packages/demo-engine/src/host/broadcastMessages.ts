@@ -4,6 +4,7 @@ import type {
   EngineStatusValue,
 } from '../protocol/index';
 
+import { isDemoWorldTime } from '../protocol/demoTime';
 import {
   ENGINE_STORAGE_HEALTHS,
   ENGINE_STORAGE_KINDS,
@@ -37,6 +38,7 @@ export interface LeaderReadyMessageValue {
   epoch: string;
   storage: EngineStatusValue['storage'];
   storageHealth: EngineStatusValue['storageHealth'];
+  timeRevision?: number | undefined;
   type: 'leader_ready';
 }
 
@@ -73,7 +75,7 @@ export const parseEngineBroadcastMessage = (data: unknown, ownTabId: string): En
     return undefined;
   }
 
-  const { epoch, message, storage, storageHealth, tabId, type } = data;
+  const { epoch, message, storage, storageHealth, tabId, timeRevision, type } = data;
 
   switch (type) {
     case 'leader_gone':
@@ -83,7 +85,7 @@ export const parseEngineBroadcastMessage = (data: unknown, ownTabId: string): En
       return { type };
     case 'leader_ready':
       return isString(epoch) && isStorageKind(storage) && isStorageHealth(storageHealth)
-        ? { epoch, storage, storageHealth, type }
+        ? { epoch, storage, storageHealth, timeRevision: isDemoWorldTime(timeRevision) ? timeRevision : undefined, type }
         : undefined;
     case 'relay_to_leader': {
       const clientMessage = isString(tabId) ? parseEngineClientMessage(message) : undefined;

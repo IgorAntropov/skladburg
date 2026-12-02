@@ -34,6 +34,10 @@ describe('parseEngineBroadcastMessage', () => {
     });
     expect(parse({ epoch: 'e1', type: 'leader_gone' })).toEqual({ epoch: 'e1', type: 'leader_gone' });
     expect(parse({ epoch: 'e2', type: 'reset_done' })).toEqual({ epoch: 'e2', type: 'reset_done' });
+    expect(parse({ epoch: 'e2', storage: 'memory', storageHealth: 'ok', timeRevision: 1, type: 'leader_ready' })).toMatchObject({
+      epoch: 'e2',
+      timeRevision: 1,
+    });
   });
 
   it('does not carry an epoch in the lost leader message', () => {

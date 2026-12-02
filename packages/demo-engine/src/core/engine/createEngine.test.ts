@@ -1470,6 +1470,63 @@ describe('determinism', () => {
 });
 
 describe('world clock', () => {
+  it('durably advances the clock once for the current epoch', async () => {
+    const { engine, storage } = await createEngineWithoutTasks();
+    const worldTimeMs = engine.getClockSnapshot().worldTimeMs + 24 * 60 * 60_000;
+    const target = { epoch: engine.epoch(), worldTimeMs };
+
+    expect(await engine.advanceWorldTime(target)).toBe(true);
+    expect(await engine.advanceWorldTime(target)).toBe(false);
+    expect(engine.getClockSnapshot()).toEqual({ timeScale: 1, worldTimeMs });
+    expect(storage.commits).toHaveLength(1);
+
+    const restarted = await createEngineWithTasks({ epoch: 'restarted', realTime: createFakeRealTime(), storage }, () => []);
+    expect(restarted.getClockSnapshot()).toEqual({ timeScale: 1, worldTimeMs });
+  });
+
+  it('keeps the previous clock visible until the advance has been saved', async () => {
+    const { engine, storage } = await createEngineWithoutTasks();
+    const previous = engine.getClockSnapshot();
+    const target = { epoch: engine.epoch(), worldTimeMs: previous.worldTimeMs + 300_000 };
+    const release = storage.gateCommits();
+    const advance = engine.advanceWorldTime(target);
+
+    try {
+      await settleMicrotasks();
+      expect(engine.getClockSnapshot()).toEqual(previous);
+    }
+    finally {
+      release();
+    }
+
+    await expect(advance).resolves.toBe(true);
+    expect(engine.getClockSnapshot().worldTimeMs).toBe(target.worldTimeMs);
+  });
+
+  it('rejects invalid and stale clock targets without changing the saved time', async () => {
+    const { engine, storage } = await createEngineWithoutTasks();
+    const oldEpoch = engine.epoch();
+    await engine.reset('new-epoch');
+    const previous = engine.getClockSnapshot();
+
+    for (const target of [
+      { epoch: oldEpoch, worldTimeMs: previous.worldTimeMs + 1 },
+      { epoch: engine.epoch(), worldTimeMs: previous.worldTimeMs + 24 * 60 * 60_000 + 1 },
+      { epoch: engine.epoch(), worldTimeMs: previous.worldTimeMs + 0.5 },
+      { epoch: engine.epoch(), worldTimeMs: -1 },
+    ]) {
+      await expect(engine.advanceWorldTime(target)).rejects.toBeInstanceOf(Error);
+    }
+
+    storage.failNextCommit();
+    const target = { epoch: engine.epoch(), worldTimeMs: previous.worldTimeMs + 5 * 60_000 };
+    await expect(engine.advanceWorldTime(target)).rejects.toBeInstanceOf(Error);
+    expect(engine.getClockSnapshot()).toEqual(previous);
+    expect((await storage.load())?.meta.worldTimeMs).toBe(previous.worldTimeMs);
+    expect(storage.commits).toHaveLength(0);
+    await expect(engine.advanceWorldTime(target)).resolves.toBe(true);
+  });
+
   it('serves the world time and the scale of the engine clock', async () => {
     const { engine } = await createTestEngine();
     const caller = createEngineCaller(engine);

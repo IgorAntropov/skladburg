@@ -30,6 +30,7 @@ export interface KnownLeaderValue {
   epoch: string;
   storage: EngineStatusValue['storage'];
   storageHealth: EngineStatusValue['storageHealth'];
+  timeRevision?: number | undefined;
 }
 
 export interface RelayTakeOverValue {
@@ -147,6 +148,7 @@ export const createFollowerRelay = (options: CreateFollowerRelayOptionsValue): I
       role: 'follower',
       storage: known.storage,
       storageHealth: known.storageHealth,
+      ...(known.timeRevision === undefined ? {} : { timeRevision: known.timeRevision }),
       type: 'status',
     });
   };
@@ -157,7 +159,8 @@ export const createFollowerRelay = (options: CreateFollowerRelayOptionsValue): I
     }
 
     if (leader?.epoch === nextLeader.epoch) {
-      if (leader.storage !== nextLeader.storage || leader.storageHealth !== nextLeader.storageHealth) {
+      if (leader.storage !== nextLeader.storage || leader.storageHealth !== nextLeader.storageHealth
+        || leader.timeRevision !== nextLeader.timeRevision) {
         leader = nextLeader;
         postStatus(nextLeader);
       }

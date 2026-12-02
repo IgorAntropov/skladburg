@@ -32,6 +32,7 @@ export const createSupportAccessExpiryTask = (runtime: IModuleRuntime): Schedule
   return {
     id: SUPPORT_ACCESS_EXPIRY_TASK_ID,
     intervalMs: SUPPORT_ACCESS_EXPIRY_INTERVAL_MS,
+    isCoalesced: true,
     run: (transaction: IStateTransaction) => {
       const expired = transaction.list('supportAccessSessions')
         .filter(session => isExpired(session, transaction.worldTimeMs))

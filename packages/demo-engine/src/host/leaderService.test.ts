@@ -80,6 +80,7 @@ const createFixture = async (
     onReset: (epoch) => {
       resetEpochs.push(epoch);
     },
+    onWorldTimeChanged: () => undefined,
     ownTabId: OWN_TAB_ID,
     sendToTab: (tabId, message) => {
       messages.set(tabId, [...messages.get(tabId) ?? [], message]);

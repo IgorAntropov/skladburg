@@ -25,6 +25,7 @@ export const getTripShipment = (): typeof shipment => shipment;
 export const createDeferredPaymentTask = (runtime: IModuleRuntime): SchedulerTaskValue => ({
   id: 'safe-deal-payments',
   intervalMs: 60_000,
+  isCoalesced: true,
   run: (transaction) => {
     payments?.runPaymentTask(runtime, transaction);
   },

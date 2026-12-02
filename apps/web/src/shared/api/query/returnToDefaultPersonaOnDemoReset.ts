@@ -4,9 +4,6 @@ import type { IActingContextStore } from '../context/actingContextTypes';
 import type { IErrorJournal } from '../errors/errorJournal';
 import type { IDemoControl } from '../transport/demo';
 
-import { selectInitialPersona } from '../runtime/selectInitialPersona';
-import { replaceActingContext } from './replaceActingContext';
-
 export interface ReturnToDefaultPersonaOnDemoResetOptionsValue {
   actingContext: IActingContextStore;
   defaultOrganizationId: string;
@@ -20,13 +17,7 @@ const stopNothing = (): void => undefined;
 export const returnToDefaultPersonaOnDemoReset = (
   options: ReturnToDefaultPersonaOnDemoResetOptionsValue,
 ): () => void => {
-  const {
-    actingContext,
-    defaultOrganizationId,
-    demoControl,
-    errorJournal,
-    queryClient,
-  } = options;
+  const { demoControl } = options;
 
   if (demoControl === undefined) {
     return stopNothing;
@@ -44,42 +35,10 @@ export const returnToDefaultPersonaOnDemoReset = (
     }
 
     try {
-      const personas = await demoControl.listPersonas();
-
-      if (isOutdated()) {
-        return;
+      const { restoreDefaultDemoPersona } = await import('./restoreDefaultDemoPersona');
+      if (!isOutdated()) {
+        await restoreDefaultDemoPersona({ ...options, demoControl }, epoch, isOutdated);
       }
-
-      const defaultPersona = selectInitialPersona(personas, {
-        defaultOrganizationId,
-        preferredContext: undefined,
-        preferredPersonaId: undefined,
-      });
-
-      if (defaultPersona === undefined) {
-        console.warn('> returnToDefaultPersonaOnDemoReset -> selectInitialPersona:', { defaultOrganizationId, epoch });
-
-        return;
-      }
-
-      const current = actingContext.get();
-      const isDefaultPersona = defaultPersona.organizationId === current.organizationId
-        && defaultPersona.userId === current.userId;
-
-      if (isDefaultPersona) {
-        return;
-      }
-
-      const context = { organizationId: defaultPersona.organizationId, userId: defaultPersona.userId };
-
-      console.log('> returnToDefaultPersonaOnDemoReset -> replaceActingContext:', { epoch, from: current, to: context });
-
-      await replaceActingContext({
-        actingContext,
-        context,
-        errorJournal,
-        queryClient,
-      });
     }
     catch (error) {
       console.error('> returnToDefaultPersonaOnDemoReset -> returnToDefaultPersona:', { epoch, error });

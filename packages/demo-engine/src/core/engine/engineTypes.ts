@@ -1,6 +1,7 @@
 import type { Event } from '@skladburg/contracts/event/v1/event';
 
 import type { DemoScenarioValue } from '../../protocol/demoScenario';
+import type { DemoTimeTargetValue } from '../../protocol/demoTime';
 import type { EngineSubscriptionValue } from '../events/index';
 import type { ReceivingManifestValue } from '../modules/wms/inboundPlan';
 import type {
@@ -25,6 +26,7 @@ export interface CreateEngineOptionsValue {
 }
 
 export interface IDemoEngine {
+  advanceWorldTime: (target: DemoTimeTargetValue) => Promise<boolean>;
   checkpoint: () => Promise<void>;
   epoch: () => string;
   getClockSnapshot: () => ClockSnapshotValue;

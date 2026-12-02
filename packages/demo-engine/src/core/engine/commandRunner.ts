@@ -15,7 +15,7 @@ import type {
 
 export type CheckpointRunnerDependenciesValue = Pick<
   CommandRunnerDependenciesValue,
-  'errors' | 'readLiveMeta' | 'readWorldTimeMs' | 'state' | 'storage'
+  'errors' | 'readLiveMeta' | 'state' | 'storage'
 >;
 
 export interface CommandRunnerDependenciesValue {
@@ -40,11 +40,11 @@ const commitChangeSet = async (
   }
 };
 
-export const createCheckpointRunner = (dependencies: CheckpointRunnerDependenciesValue): (() => Promise<void>) => {
-  const { errors, readLiveMeta, readWorldTimeMs, state, storage } = dependencies;
+export const createCheckpointRunner = (dependencies: CheckpointRunnerDependenciesValue): ((worldTimeMs: number) => Promise<void>) => {
+  const { errors, readLiveMeta, state, storage } = dependencies;
 
-  return async (): Promise<void> => {
-    const outcome = state.prepareCheckpoint(readWorldTimeMs(), readLiveMeta);
+  return async (worldTimeMs): Promise<void> => {
+    const outcome = state.prepareCheckpoint(worldTimeMs, readLiveMeta);
 
     if (outcome.changeSet === undefined) {
       return;

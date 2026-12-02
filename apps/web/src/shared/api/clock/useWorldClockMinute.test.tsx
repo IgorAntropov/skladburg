@@ -12,7 +12,7 @@ import {
   vi,
 } from 'vitest';
 
-import type { WorldClockReadingValue } from './worldClockTypes';
+import type { WorldClockReadingValue } from '../query/worldClockTypes';
 
 import { useWorldClockMinute } from './useWorldClockMinute';
 
